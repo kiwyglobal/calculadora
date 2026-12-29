@@ -71,7 +71,8 @@ if(!S.v){ /* migración desde la primera versión */
   S.gastos.forEach(function(g){if(g.mxn==null){g.mxn=g.monto;g.usd=0;g.tc=20;g.fecha=hoy();g.cat=g.concepto;g.nota=''}});
   S.v=2;
 }
-var tab='pedidos';
+S.clientes=S.clientes||[];S.cats=S.cats||{};
+var tab='pedidos',SH=null;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -92,7 +93,7 @@ function head(){
   var sel=$('viaje');sel.innerHTML=S.viajes.map(function(v){return '<option'+(v===S.viaje?' selected':'')+'>'+esc(v)+'</option>'}).join('');
   var tabs=[['pedidos','Pedidos'],['compras','Compras'],['gastos','Gastos'],['cajas','Cajas'],['resumen','Resumen']];
   $('nav').innerHTML=tabs.map(function(t){return '<button class="'+(tab===t[0]?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join('');
-  var cl={};S.pedidos.forEach(function(p){cl[p.cliente]=1});
+  var cl={};nombres().forEach(function(n){cl[n]=1});
   $('dl-cli').innerHTML=Object.keys(cl).map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
   bar();
 }
@@ -126,19 +127,59 @@ function montoTxt(x){return (x.usd?fu(x.usd)+' → ':'')+fm(x.mxn)}
 
 /* PEDIDOS */
 var NAMES=[];
+function nombres(){var o={};mine('clientes').forEach(function(c){o[c.nombre]=1});mine('pedidos').forEach(function(p){o[p.cliente]=1});return Object.keys(o).sort()}
+function cli(n){return mine('clientes').filter(function(c){return c.nombre===n})[0]}
+function catV(){return S.cats[S.viaje]||(S.cats[S.viaje]={})}
+function saldoDe(c,lista){var tot=0,all=lista.length>0;lista.forEach(function(p){tot+=p.cant*p.precio;if(!p.pagado)all=false});var a=cli(c)?cli(c).anticipo:0;return{tot:tot,ant:a,saldo:all?0:Math.max(0,tot-a),pag:all}}
 function rPedidos(){
   var ps=mine('pedidos'),by={};
   ps.forEach(function(p){(by[p.cliente]=by[p.cliente]||[]).push(p)});
-  var h='<div class="card"><h3>Nuevo pedido</h3><div class="row"><input id="pc" list="dl-cli" placeholder="Cliente"></div><div class="row"><input id="pp" placeholder="Producto"></div><div class="row"><input id="pn" type="number" inputmode="decimal" placeholder="Cant." value="1"><input id="pr" type="number" inputmode="decimal" placeholder="Precio MXN c/u"></div><div class="row"><button class="btn ok" onclick="addPedido()">AGREGAR</button></div></div>';
-  var names=NAMES=Object.keys(by).sort();
-  if(!names.length)h+='<p class="muted">Aún no hay pedidos en este viaje.</p>';
+  var names=NAMES=nombres(),nc=Object.keys(catV()).length,h='';
+  if(SH!==null){
+    h+='<div class="card" style="border-color:#4ade80"><h3>Mensaje recibido de WhatsApp</h3><p class="muted" style="margin-bottom:6px">'+esc(SH.slice(0,200))+'</p>';
+    h+=names.length?'<p class="muted">¿De qué cliente es?</p><div class="row" style="flex-wrap:wrap">'+names.map(function(n,i){return '<button class="btn sm" onclick="shareTo('+i+')">'+esc(n)+'</button>'}).join('')+'</div>':'<p class="muted">Primero agrega al cliente abajo y vuelve a compartir.</p>';
+    h+='<div class="row"><button class="btn g sm" onclick="SH=null;rPedidos()">Cancelar</button></div></div>';
+  }
+  h+='<div class="card"><h3>Cliente activo</h3><div class="row"><input id="ac" list="dl-cli" placeholder="Nombre"><input id="aa" type="number" inputmode="decimal" placeholder="Anticipo" value="1000"></div><div class="row"><button class="btn ok" onclick="addCliente()">AGREGAR CLIENTE</button></div></div>';
+  h+='<div class="card"><h3>Pedido rápido</h3><div class="row"><select id="qc" class="f">'+names.map(function(n,i){return '<option value="'+i+'">'+esc(n)+'</option>'}).join('')+'</select></div><div class="row"><input id="qt" placeholder="Ej: A12 x2, B5"></div><div class="row"><button class="btn ok" onclick="quick()">AGREGAR</button></div><p class="muted">Catálogo del viaje: '+nc+' códigos</p></div>';
+  h+='<div class="card"><h3>Catálogo del viaje</h3><p class="muted">Pega aquí el catálogo que copias en la calculadora (botón CATÁLOGO).</p><textarea id="ci" rows="3" style="width:100%" placeholder="A1=350|8"></textarea><div class="row"><button class="btn g" onclick="importCat()">IMPORTAR CATÁLOGO</button></div></div>';
+  h+='<div class="card"><h3>Pedido manual</h3><div class="row"><input id="pc" list="dl-cli" placeholder="Cliente"></div><div class="row"><input id="pp" placeholder="Producto"></div><div class="row"><input id="pn" type="number" inputmode="decimal" placeholder="Cant." value="1"><input id="pr" type="number" inputmode="decimal" placeholder="Precio MXN c/u"></div><div class="row"><button class="btn ok" onclick="addPedido()">AGREGAR</button></div></div>';
+  if(!names.length)h+='<p class="muted">Aún no hay clientes en este viaje.</p>';
   names.forEach(function(c,ci){
-    var tot=0,debe=0;by[c].forEach(function(p){var m=p.cant*p.precio;tot+=m;if(!p.pagado)debe+=m});
-    h+='<div class="card"><h3>'+esc(c)+'</h3><div class="kv"><span>Total</span><span class="tot">'+fm(tot)+'</span></div><div class="kv"><span>Debe</span><span class="debe">'+fm(debe)+'</span></div>';
-    by[c].forEach(function(p){h+='<div class="line"><button class="chk" onclick="togglePago(\''+p.id+'\')">'+(p.pagado?'✔':'○')+'</button><span class="t">'+esc(p.cant)+' × '+esc(p.producto)+' <span class="muted">'+fm(p.precio)+'</span></span><span class="m">'+fm(p.cant*p.precio)+'</span><button class="x" onclick="del(\'pedidos\',\''+p.id+'\')">✕</button></div>'});
-    h+='<div class="row"><button class="btn g sm" onclick="copiarCliente('+ci+')">Copiar resumen</button><button class="btn g sm" onclick="pagarTodo('+ci+')">Marcar todo pagado</button></div></div>';
+    var l=by[c]||[],r=saldoDe(c,l);
+    h+='<div class="card"><h3>'+esc(c)+'</h3><div class="kv"><span>Total</span><span class="tot">'+fm(r.tot)+'</span></div><div class="kv"><span>Anticipo</span><span>-'+fm(r.ant)+'</span></div><div class="kv"><span>Saldo a pagar</span><span class="debe">'+(r.pag?'Liquidado':fm(r.saldo))+'</span></div>';
+    l.forEach(function(p){h+='<div class="line"><button class="chk" onclick="togglePago(\''+p.id+'\')">'+(p.pagado?'✔':'○')+'</button><span class="t">'+esc(p.cant)+' × '+esc(p.producto)+' <span class="muted">'+fm(p.precio)+'</span></span><span class="m">'+fm(p.cant*p.precio)+'</span><button class="x" onclick="del(\'pedidos\',\''+p.id+'\')">✕</button></div>'});
+    h+='<div class="row"><button class="btn g sm" onclick="copiarCliente('+ci+')">Copiar para WhatsApp</button><button class="btn g sm" onclick="pagarTodo('+ci+')">Liquidó</button></div></div>';
   });
   $('main').innerHTML=h;
+}
+function addCliente(){
+  var n=$('ac').value.trim(),a=num('aa');
+  if(!n){toast('Escribe el nombre');return}
+  var c=cli(n);if(c)c.anticipo=a;else S.clientes.push({id:uid(),viaje:S.viaje,nombre:n,anticipo:a});
+  save();rPedidos();head();toast('Cliente activo: '+n);
+}
+function parseCods(t){var out=[],re=/\b([A-Za-z]{1,2})\s*-?\s*(\d{1,4})\b(?:\s*(?:x|X|×)\s*(\d{1,3}))?/g,m;while((m=re.exec(t))){out.push({code:m[1].toUpperCase()+m[2],n:parseInt(m[3]||'1',10)})}return out}
+function addItems(nombre,txt){
+  var cat=catV(),ok=[],tot=0;
+  parseCods(txt).forEach(function(x){
+    var e=cat[x.code],pr=e?e.p:0;
+    if(!pr){var r=prompt('Precio de '+x.code+' (no está en el catálogo). Cancelar para omitir');pr=parseFloat(r)||0;if(pr)cat[x.code]={p:pr,t:''}}
+    if(!pr)return;
+    var t=cat[x.code].t;
+    S.pedidos.push({id:uid(),viaje:S.viaje,cliente:nombre,producto:x.code+(t?' (talla '+t+')':''),cant:x.n,precio:pr,pagado:false});
+    ok.push(x.code+(x.n>1?'×'+x.n:''));tot+=pr*x.n;
+  });
+  save();
+  toast(ok.length?'Agregado a '+nombre+': '+ok.join(', ')+' = '+fm(tot):'No encontré códigos como A12 en el texto');
+  return ok.length;
+}
+function quick(){var i=$('qc').value;if(i===''||!NAMES[i]){toast('Primero agrega un cliente');return}if(!$('qt').value.trim())return;addItems(NAMES[i],$('qt').value);rPedidos();head()}
+function shareTo(i){addItems(NAMES[i],SH);SH=null;rPedidos();head()}
+function importCat(){
+  var t=$('ci').value,cat=catV(),n=0;
+  t.split(/\r?\n/).forEach(function(l){var m=l.match(/^\s*([A-Za-z]{1,2}\d{1,4})\s*=\s*(\d+(?:\.\d+)?)(?:\s*\|\s*(.*?))?\s*$/);if(m){cat[m[1].toUpperCase()]={p:parseFloat(m[2]),t:m[3]||''};n++}});
+  save();toast(n?n+' productos importados':'No encontré líneas como A1=350');rPedidos();
 }
 function addPedido(){
   var c=$('pc').value.trim(),p=$('pp').value.trim(),n=num('pn'),r=num('pr');
@@ -148,11 +189,10 @@ function addPedido(){
 function togglePago(id){S.pedidos.forEach(function(p){if(p.id===id)p.pagado=!p.pagado});save();rPedidos()}
 function pagarTodo(i){var c=NAMES[i];mine('pedidos').forEach(function(p){if(p.cliente===c)p.pagado=true});save();rPedidos()}
 function copiarCliente(i){
-  var c=NAMES[i];
-  var ps=mine('pedidos').filter(function(p){return p.cliente===c}),t=0,d=0;
-  var s='Pedido '+c+' ('+S.viaje+')\n';
-  ps.forEach(function(p){var m=p.cant*p.precio;t+=m;if(!p.pagado)d+=m;s+=p.cant+' x '+p.producto+' '+fm(p.precio)+' = '+fm(m)+(p.pagado?' (pagado)':'')+'\n'});
-  s+='Total: '+fm(t)+'\nPor pagar: '+fm(d);
+  var c=NAMES[i],ps=mine('pedidos').filter(function(p){return p.cliente===c}),r=saldoDe(c,ps);
+  var s='Pedido de '+c+'\n';
+  ps.forEach(function(p){s+=p.cant+' x '+p.producto+' '+fm(p.precio)+' = '+fm(p.cant*p.precio)+'\n'});
+  s+='\nTotal: '+fm(r.tot)+'\nAnticipo: -'+fm(r.ant)+'\nSaldo a depositar: '+fm(r.saldo);
   copy(s,'Resumen copiado, pégalo en WhatsApp');
 }
 function del(a,id){if(!confirm('¿Borrar este registro?'))return;S[a]=S[a].filter(function(x){return x.id!==id});save();render()}
@@ -235,6 +275,7 @@ function rResumen(){
 function respaldo(){copy(JSON.stringify(S),'Respaldo copiado')}
 function restaurar(){var t=$('rb').value.trim();if(!t)return;try{var o=JSON.parse(t);if(!o.viajes||!o.pedidos)throw 1;if(!confirm('Esto reemplaza los datos de este celular. ¿Continuar?'))return;S=o;if(!S.v){S.tc=S.tc||20;S.v=2}save();$('tcin')&&($('tcin').value=S.tc);render();toast('Respaldo restaurado')}catch(e){toast('Ese respaldo no es válido')}}
 
+try{var q=new URLSearchParams(location.search);if(q.has('text')||q.has('title')){SH=((q.get('title')||'')+' '+(q.get('text')||'')).trim()||' ';tab='pedidos';history.replaceState(null,'',location.pathname)}}catch(e){}
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 </script>
