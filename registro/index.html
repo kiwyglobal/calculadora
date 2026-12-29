@@ -38,29 +38,48 @@ nav button.on{color:#4ade80;background:#052e16}
 .big{font-size:26px;font-weight:900;color:#fff}
 .kv{display:flex;justify-content:space-between;padding:4px 0;font-size:15px}
 #toast{position:fixed;left:50%;top:10px;transform:translateX(-50%);background:#fff;color:#000;font-weight:800;padding:8px 14px;border-radius:10px;display:none;z-index:9;font-size:14px}
+#bar{padding:6px 8px;background:#0d0d0d;border-bottom:1px solid #1e293b;display:flex;align-items:center;gap:8px}
+#bar .g{flex:1}
+#bar .gt{font-size:24px;font-weight:900;color:#fff;line-height:1}
+#bar .gd{font-size:11px;color:#94a3b8;margin-top:2px}
+#bar label{font-size:11px;color:#94a3b8;display:flex;flex-direction:column;align-items:flex-end}
+#bar input{width:64px;padding:4px 6px;font-size:15px;text-align:right}
+.day{display:flex;justify-content:space-between;font-weight:900;color:#38bdf8;font-size:13px;padding:8px 0 2px;border-top:2px solid #1e293b}
+input[type=date]{color-scheme:dark}
+select.f{flex:1}
 </style>
 </head>
 <body>
 <div id="toast"></div>
 <header><h1>Kiwy Registro</h1><select id="viaje" onchange="setViaje(this.value)"></select><button class="btn sm" onclick="nuevoViaje()">+ Viaje</button></header>
+<div id="bar"></div>
 <main id="main"></main>
 <nav id="nav"></nav>
 <datalist id="dl-cli"></datalist>
 <datalist id="dl-tienda"><option>Perfumería</option><option>Victoria's Secret</option><option>Bath & Body Works</option><option>Guess</option><option>Michael Kors</option><option>Coach</option><option>Burlington</option><option>Ross</option></datalist>
 <datalist id="dl-tarj"><option>Inbursa</option><option>Invex</option><option>Banamex</option><option>HSBC</option><option>Like U</option><option>Free</option><option>Platinum</option><option>Amex</option><option>BBVA débito</option><option>Mercado Pago</option><option>Efectivo</option></datalist>
-<datalist id="dl-gasto"><option>Boletos</option><option>Airbnb</option><option>Vuelos</option><option>Renta de carro</option><option>Cruce</option><option>Gasolina</option><option>Uber</option><option>Comida</option><option>Otros</option></datalist>
 <script>
-var KEY='kiwy_registro_v1',TC=20;
+var KEY='kiwy_registro_v1';
+var CATS=['Boletos México','Boletos Iguala','Airbnb','Vuelos','Renta de carro','Cruce (Cbx)','I-94','Gasolina','Comida','Uber','Taxi Iguala','Recarga de celular','Regalos','Generosidad','Impuestos','Otros'];
 var S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||!S.viajes){var d=new Date();var m=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'][d.getMonth()]+' '+d.getFullYear();S={viaje:m,viajes:[m],pedidos:[],compras:[],gastos:[],cajas:{}}}
+function hoy(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+if(!S||!S.viajes){var d0=new Date();var m0=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'][d0.getMonth()]+' '+d0.getFullYear();S={viaje:m0,viajes:[m0],pedidos:[],compras:[],gastos:[],cajas:{}}}
+if(!S.v){ /* migración desde la primera versión */
+  S.tc=20;
+  S.compras.forEach(function(c){if(c.mxn==null){c.mxn=c.monto;c.usd=0;c.tc=20;c.fecha=hoy()}});
+  S.gastos.forEach(function(g){if(g.mxn==null){g.mxn=g.monto;g.usd=0;g.tc=20;g.fecha=hoy();g.cat=g.concepto;g.nota=''}});
+  S.v=2;
+}
 var tab='pedidos';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fm(n){n=Math.round(n||0);return (n<0?'-':'')+'$'+Math.abs(n).toLocaleString('es-MX')}
+function fu(n){return 'US$'+(Math.round((n||0)*100)/100).toLocaleString('es-MX')}
 function num(i){return parseFloat($(i).value)||0}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function fdia(f){var d=new Date(f+'T12:00:00');return isNaN(d)?f:d.toLocaleDateString('es-MX',{weekday:'short',day:'numeric',month:'short'})}
 function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(function(){e.style.display='none'},2500)}
 function copy(text,msg){
   function ok(){toast(msg||'Copiado')}
@@ -68,17 +87,38 @@ function copy(text,msg){
   function fb(){var t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();try{document.execCommand('copy');ok()}catch(e){toast('No se pudo copiar')}document.body.removeChild(t)}
 }
 function mine(a){return S[a].filter(function(x){return x.viaje===S.viaje})}
+function sum(a,k){var t=0;mine(a).forEach(function(x){t+=x[k]||0});return t}
 function head(){
   var sel=$('viaje');sel.innerHTML=S.viajes.map(function(v){return '<option'+(v===S.viaje?' selected':'')+'>'+esc(v)+'</option>'}).join('');
-  var tabs=[['pedidos','Pedidos'],['compras','Compras'],['viaje','Viaje'],['resumen','Resumen']];
+  var tabs=[['pedidos','Pedidos'],['compras','Compras'],['gastos','Gastos'],['cajas','Cajas'],['resumen','Resumen']];
   $('nav').innerHTML=tabs.map(function(t){return '<button class="'+(tab===t[0]?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join('');
   var cl={};S.pedidos.forEach(function(p){cl[p.cliente]=1});
   $('dl-cli').innerHTML=Object.keys(cl).map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
+  bar();
 }
+function bar(){
+  var c=sum('compras','mxn'),g=sum('gastos','mxn'),k=costoCaja().env;
+  if(!$('tcin')){$('bar').innerHTML='<div class="g"><div class="gd">GASTADO EN EL VIAJE</div><div class="gt" id="gt"></div><div class="gd" id="gdd"></div></div><label>Tipo de cambio<input id="tcin" type="number" inputmode="decimal" oninput="setTC(this.value)"></label>';$('tcin').value=S.tc}
+  $('gt').textContent=fm(c+g+k);
+  $('gdd').textContent='Compras '+fm(c)+' · Gastos '+fm(g)+' · Cajas '+fm(k);
+}
+function setTC(v){var n=parseFloat(v);if(n>0){S.tc=n;save()}}
 function go(t){tab=t;render()}
 function setViaje(v){S.viaje=v;save();render()}
 function nuevoViaje(){var n=prompt('Nombre del viaje (ej. Ene 2027)');if(!n)return;n=n.trim();if(!n)return;if(S.viajes.indexOf(n)<0)S.viajes.push(n);S.viaje=n;save();render()}
-function render(){head();({pedidos:rPedidos,compras:rCompras,viaje:rViaje,resumen:rResumen})[tab]()}
+function render(){head();({pedidos:rPedidos,compras:rCompras,gastos:rGastos,cajas:rCajas,resumen:rResumen})[tab]()}
+/* monto en dos monedas: devuelve {usd,mxn,tc} o null */
+function leerMonto(pu,pm,pt){
+  var usd=num(pu),mxn=num(pm),tc=num(pt)||S.tc;
+  if(!usd&&!mxn)return null;
+  if(!mxn)mxn=usd*tc;
+  return{usd:usd,mxn:mxn,tc:tc};
+}
+function campoMonto(p){
+  return '<div class="row"><input id="'+p+'u" type="number" inputmode="decimal" placeholder="Dólares" oninput="auto(\''+p+'\')"><input id="'+p+'m" type="number" inputmode="decimal" placeholder="Pesos"></div><div class="row"><span class="muted s">Tipo de cambio</span><input id="'+p+'t" type="number" inputmode="decimal" value="'+S.tc+'" oninput="auto(\''+p+'\')"></div>';
+}
+function auto(p){var u=num(p+'u'),t=num(p+'t')||S.tc;$(p+'m').placeholder=u?'Pesos ≈ '+Math.round(u*t):'Pesos'}
+function montoTxt(x){return (x.usd?fu(x.usd)+' → ':'')+fm(x.mxn)}
 
 /* PEDIDOS */
 var NAMES=[];
@@ -113,61 +153,83 @@ function copiarCliente(i){
 }
 function del(a,id){if(!confirm('¿Borrar este registro?'))return;S[a]=S[a].filter(function(x){return x.id!==id});save();render()}
 
+/* agrupar por día */
+function porDia(arr){var o={};arr.forEach(function(x){(o[x.fecha||'sin fecha']=o[x.fecha||'sin fecha']||[]).push(x)});return Object.keys(o).sort().reverse().map(function(f){return{f:f,items:o[f]}})}
+
 /* COMPRAS */
 function rCompras(){
-  var cs=mine('compras'),tot=0;cs.forEach(function(c){tot+=c.monto});
-  var h='<div class="card"><h3>Nueva compra</h3><div class="row"><input id="ct" list="dl-tienda" placeholder="Tienda"><input id="cj" list="dl-tarj" placeholder="Tarjeta"></div><div class="row"><input id="cm" type="number" inputmode="decimal" placeholder="Monto MXN"></div><div class="row"><input id="cn" placeholder="Nota o cliente (opcional)"></div><div class="row"><button class="btn ok" onclick="addCompra()">AGREGAR</button></div></div>';
-  h+='<div class="card"><div class="kv"><span>Compras del viaje</span><span class="tot">'+fm(tot)+'</span></div>';
+  var cs=mine('compras');
+  var h='<div class="card"><h3>Nueva compra</h3><div class="row"><input id="cd" type="date" value="'+hoy()+'"></div><div class="row"><input id="ct" list="dl-tienda" placeholder="Tienda"><input id="cj" list="dl-tarj" placeholder="Tarjeta"></div>'+campoMonto('mc')+'<div class="row"><input id="cn" placeholder="Nota o cliente (opcional)"></div><div class="row"><button class="btn ok" onclick="addCompra()">AGREGAR</button></div></div>';
+  h+='<div class="card"><div class="kv"><span>Compras del viaje</span><span class="tot">'+fm(sum('compras','mxn'))+'</span></div><div class="kv"><span class="muted">Dólares</span><span class="muted">'+fu(sum('compras','usd'))+'</span></div>';
   if(!cs.length)h+='<p class="muted">Aún no hay compras.</p>';
-  cs.slice().reverse().forEach(function(c){h+='<div class="line"><span class="t">'+esc(c.tienda)+' <span class="muted">'+esc(c.tarjeta)+(c.nota?' · '+esc(c.nota):'')+'</span></span><span class="m">'+fm(c.monto)+'</span><button class="x" onclick="del(\'compras\',\''+c.id+'\')">✕</button></div>'});
+  porDia(cs).forEach(function(d){
+    var tm=0,tu=0;d.items.forEach(function(c){tm+=c.mxn;tu+=c.usd||0});
+    h+='<div class="day"><span>'+esc(fdia(d.f))+' · '+d.items.length+' compra'+(d.items.length>1?'s':'')+'</span><span>'+(tu?fu(tu)+' → ':'')+fm(tm)+'</span></div>';
+    d.items.slice().reverse().forEach(function(c){h+='<div class="line"><span class="t">'+esc(c.tienda)+' <span class="muted">'+esc(c.tarjeta)+(c.nota?' · '+esc(c.nota):'')+'</span></span><span class="m">'+montoTxt(c)+'</span><button class="x" onclick="del(\'compras\',\''+c.id+'\')">✕</button></div>'});
+  });
   $('main').innerHTML=h+'</div>';
 }
 function addCompra(){
-  var t=$('ct').value.trim(),j=$('cj').value.trim(),m=num('cm');
-  if(!t||!m){toast('Pon tienda y monto');return}
-  S.compras.push({id:uid(),viaje:S.viaje,tienda:t,tarjeta:j||'—',monto:m,nota:$('cn').value.trim()});save();rCompras();
+  var t=$('ct').value.trim(),j=$('cj').value.trim(),m=leerMonto('mcu','mcm','mct');
+  if(!t||!m){toast('Pon tienda y un monto (dólares o pesos)');return}
+  S.compras.push({id:uid(),viaje:S.viaje,fecha:$('cd').value||hoy(),tienda:t,tarjeta:j||'—',usd:m.usd,mxn:m.mxn,tc:m.tc,nota:$('cn').value.trim()});save();rCompras();head();
 }
 
-/* VIAJE: gastos y costo por caja */
-function cajaData(){return S.cajas[S.viaje]||(S.cajas[S.viaje]={flete:0,paq:0,prop:0,emp:0,n:0})}
-function rViaje(){
-  var gs=mine('gastos'),tg=0;gs.forEach(function(g){tg+=g.monto});
-  var h='<div class="card"><h3>Gasto del viaje</h3><div class="row"><input id="gc" list="dl-gasto" placeholder="Concepto"><input id="gm" type="number" inputmode="decimal" placeholder="Monto MXN"></div><div class="row"><button class="btn ok" onclick="addGasto()">AGREGAR</button></div>';
-  h+='<div class="kv"><span>Total gastos</span><span class="tot">'+fm(tg)+'</span></div>';
-  gs.slice().reverse().forEach(function(g){h+='<div class="line"><span class="t">'+esc(g.concepto)+'</span><span class="m">'+fm(g.monto)+'</span><button class="x" onclick="del(\'gastos\',\''+g.id+'\')">✕</button></div>'});
-  h+='</div>';
-  var c=cajaData();
-  h+='<div class="card"><h3>Costo por caja</h3><div class="row"><span class="s muted" style="width:150px">Flete LA → Guadalajara</span><input id="k1" type="number" inputmode="decimal" value="'+(c.flete||'')+'" oninput="calcCaja()"></div>'+
-   '<div class="row"><span class="s muted" style="width:150px">Paquetexpress Gdl → Iguala</span><input id="k2" type="number" inputmode="decimal" value="'+(c.paq||'')+'" oninput="calcCaja()"></div>'+
-   '<div class="row"><span class="s muted" style="width:150px">Propinas MXN</span><input id="k3" type="number" inputmode="decimal" value="'+(c.prop||'')+'" oninput="calcCaja()"></div>'+
-   '<div class="row"><span class="s muted" style="width:150px">Empaque USD (total)</span><input id="k4" type="number" inputmode="decimal" value="'+(c.emp||'')+'" oninput="calcCaja()"></div>'+
-   '<div class="row"><span class="s muted" style="width:150px">Número de cajas</span><input id="k5" type="number" inputmode="decimal" value="'+(c.n||'')+'" oninput="calcCaja()"></div>'+
-   '<div class="kv"><span>Total envío + empaque</span><span id="k-t" class="tot"></span></div><div class="kv"><span>Costo de operación por caja</span><span id="k-p" class="big"></span></div><p class="muted">Incluye flete, empaque (a $'+TC+' por dólar), propinas y el gasto del viaje entre las cajas.</p></div>';
-  $('main').innerHTML=h;calcCaja();
+/* GASTOS DE VIAJE (los que haces durante el viaje) */
+function rGastos(){
+  var gs=mine('gastos');
+  var h='<div class="card"><h3>Nuevo gasto del viaje</h3><div class="row"><input id="gd" type="date" value="'+hoy()+'"></div><div class="row"><select id="gcat" class="f">'+CATS.map(function(c){return '<option>'+esc(c)+'</option>'}).join('')+'</select></div>'+campoMonto('mg')+'<div class="row"><input id="gn" placeholder="Nota (ej. IHOP, Uber aeropuerto)"></div><div class="row"><button class="btn ok" onclick="addGasto()">AGREGAR</button></div></div>';
+  var tc={};gs.forEach(function(g){tc[g.cat]=(tc[g.cat]||0)+g.mxn});
+  h+='<div class="card"><div class="kv"><span>Gastos del viaje</span><span class="tot">'+fm(sum('gastos','mxn'))+'</span></div><div class="kv"><span class="muted">Dólares</span><span class="muted">'+fu(sum('gastos','usd'))+'</span></div>';
+  Object.keys(tc).sort(function(a,b){return tc[b]-tc[a]}).forEach(function(k){h+='<div class="kv"><span class="muted">'+esc(k)+'</span><span class="muted">'+fm(tc[k])+'</span></div>'});
+  if(!gs.length)h+='<p class="muted">Aún no hay gastos.</p>';
+  porDia(gs).forEach(function(d){
+    var tm=0;d.items.forEach(function(g){tm+=g.mxn});
+    h+='<div class="day"><span>'+esc(fdia(d.f))+'</span><span>'+fm(tm)+'</span></div>';
+    d.items.slice().reverse().forEach(function(g){h+='<div class="line"><span class="t">'+esc(g.cat)+(g.nota?' <span class="muted">· '+esc(g.nota)+'</span>':'')+'</span><span class="m">'+montoTxt(g)+'</span><button class="x" onclick="del(\'gastos\',\''+g.id+'\')">✕</button></div>'});
+  });
+  $('main').innerHTML=h+'</div>';
 }
-function addGasto(){var c=$('gc').value.trim(),m=num('gm');if(!c||!m){toast('Pon concepto y monto');return}S.gastos.push({id:uid(),viaje:S.viaje,concepto:c,monto:m});save();rViaje()}
-function totalGastos(){var t=0;mine('gastos').forEach(function(g){t+=g.monto});return t}
-function costoCaja(){var c=cajaData(),env=c.flete+c.paq+c.prop+c.emp*TC,g=totalGastos();return{env:env,total:env+g,porCaja:c.n?(env+g)/c.n:0,n:c.n}}
+function addGasto(){
+  var m=leerMonto('mgu','mgm','mgt');
+  if(!m){toast('Pon un monto (dólares o pesos)');return}
+  S.gastos.push({id:uid(),viaje:S.viaje,fecha:$('gd').value||hoy(),cat:$('gcat').value,nota:$('gn').value.trim(),usd:m.usd,mxn:m.mxn,tc:m.tc});save();rGastos();head();
+}
+
+/* CAJAS (se llena al terminar el viaje) */
+function cajaData(){return S.cajas[S.viaje]||(S.cajas[S.viaje]={flete:0,paq:0,prop:0,emp:0,n:0})}
+function rCajas(){
+  var c=cajaData();
+  function f(id,l,v){return '<div class="row"><span class="s muted" style="width:150px">'+l+'</span><input id="'+id+'" type="number" inputmode="decimal" value="'+(v||'')+'" oninput="calcCaja()"></div>'}
+  $('main').innerHTML='<div class="card"><h3>Gastos de las cajas</h3><p class="muted">Esto lo llenas al terminar el viaje, cuando llegan las cajas.</p>'+
+   f('k1','Flete LA → Guadalajara',c.flete)+f('k2','Paquetexpress Gdl → Iguala',c.paq)+f('k3','Propinas MXN',c.prop)+f('k4','Empaque USD (total)',c.emp)+f('k5','Número de cajas',c.n)+
+   '<div class="kv"><span>Total envío + empaque</span><span id="k-t" class="tot"></span></div><div class="kv"><span>Gastos del viaje (pestaña Gastos)</span><span id="k-g"></span></div><div class="kv"><span>Costo de operación por caja</span><span id="k-p" class="big"></span></div><p class="muted">Suma flete, empaque (al tipo de cambio de arriba), propinas y los gastos del viaje, entre las cajas.</p></div>';
+  calcCaja();
+}
+function totalGastos(){return sum('gastos','mxn')}
+function costoCaja(){var c=cajaData(),env=c.flete+c.paq+c.prop+c.emp*S.tc,g=totalGastos();return{env:env,total:env+g,porCaja:c.n?(env+g)/c.n:0,n:c.n}}
 function calcCaja(){
   var c=cajaData();c.flete=num('k1');c.paq=num('k2');c.prop=num('k3');c.emp=num('k4');c.n=num('k5');save();
-  var r=costoCaja();$('k-t').textContent=fm(r.env);$('k-p').textContent=r.n?fm(r.porCaja):'—';
+  var r=costoCaja();$('k-t').textContent=fm(r.env);$('k-g').textContent=fm(totalGastos());$('k-p').textContent=r.n?fm(r.porCaja):'—';bar();
 }
 
 /* RESUMEN */
 function rResumen(){
-  var cs=mine('compras'),ps=mine('pedidos'),tc=0,vend=0,cobr=0;
-  var pt={},ts={};
-  cs.forEach(function(c){tc+=c.monto;pt[c.tarjeta]=(pt[c.tarjeta]||0)+c.monto;ts[c.tienda]=(ts[c.tienda]||0)+c.monto});
+  var cs=mine('compras'),ps=mine('pedidos'),tc=sum('compras','mxn'),vend=0,cobr=0;
+  var pt={},ts={},pd={},gc={};
+  cs.forEach(function(c){pt[c.tarjeta]=(pt[c.tarjeta]||0)+c.mxn;ts[c.tienda]=(ts[c.tienda]||0)+c.mxn;var k=fdia(c.fecha);pd[k]=(pd[k]||0)+c.mxn});
+  mine('gastos').forEach(function(g){gc[g.cat]=(gc[g.cat]||0)+g.mxn});
   ps.forEach(function(p){var m=p.cant*p.precio;vend+=m;if(p.pagado)cobr+=m});
   var r=costoCaja(),costo=tc+r.total,gan=vend-costo;
   var h='<div class="card"><h3>'+esc(S.viaje)+'</h3><div class="kv"><span>Compras</span><b>'+fm(tc)+'</b></div><div class="kv"><span>Envío y empaque</span><b>'+fm(r.env)+'</b></div><div class="kv"><span>Gastos de viaje</span><b>'+fm(totalGastos())+'</b></div><div class="kv"><span>Costo total</span><b>'+fm(costo)+'</b></div><div class="kv"><span>Vendido en pedidos</span><b class="tot">'+fm(vend)+'</b></div><div class="kv"><span>Cobrado</span><b>'+fm(cobr)+'</b></div><div class="kv"><span>Por cobrar</span><b class="debe">'+fm(vend-cobr)+'</b></div><div class="kv"><span>Ganancia estimada</span><b class="big">'+fm(gan)+'</b></div><p class="muted">Vendido menos compras, envío y gastos. Es aproximada: no incluye lo que traigas de stock sin pedido.</p></div>';
-  function lista(t,o){var ks=Object.keys(o).sort(function(a,b){return o[b]-o[a]});if(!ks.length)return '';return '<div class="card"><h3>'+t+'</h3>'+ks.map(function(k){return '<div class="kv"><span>'+esc(k)+'</span><b>'+fm(o[k])+'</b></div>'}).join('')+'</div>'}
-  h+=lista('Por tarjeta',pt)+lista('Por tienda',ts);
+  function lista(t,o){var ks=Object.keys(o);if(!ks.length)return '';return '<div class="card"><h3>'+t+'</h3>'+ks.map(function(k){return '<div class="kv"><span>'+esc(k)+'</span><b>'+fm(o[k])+'</b></div>'}).join('')+'</div>'}
+  function orden(o){var n={};Object.keys(o).sort(function(a,b){return o[b]-o[a]}).forEach(function(k){n[k]=o[k]});return n}
+  h+=lista('Compras por día',pd)+lista('Compras por tarjeta',orden(pt))+lista('Compras por tienda',orden(ts))+lista('Gastos de viaje por categoría',orden(gc));
   h+='<div class="card"><h3>Respaldo</h3><p class="muted">Tus datos se guardan en este celular. Copia el respaldo de vez en cuando y guárdalo (por ejemplo en notas o WhatsApp contigo mismo).</p><div class="row"><button class="btn g" onclick="respaldo()">Copiar respaldo</button></div><textarea id="rb" rows="3" placeholder="Pega aquí un respaldo para restaurar"></textarea><div class="row"><button class="btn g" onclick="restaurar()">Restaurar respaldo</button></div></div>';
   $('main').innerHTML=h;
 }
 function respaldo(){copy(JSON.stringify(S),'Respaldo copiado')}
-function restaurar(){var t=$('rb').value.trim();if(!t)return;try{var o=JSON.parse(t);if(!o.viajes||!o.pedidos)throw 1;if(!confirm('Esto reemplaza los datos de este celular. ¿Continuar?'))return;S=o;save();render();toast('Respaldo restaurado')}catch(e){toast('Ese respaldo no es válido')}}
+function restaurar(){var t=$('rb').value.trim();if(!t)return;try{var o=JSON.parse(t);if(!o.viajes||!o.pedidos)throw 1;if(!confirm('Esto reemplaza los datos de este celular. ¿Continuar?'))return;S=o;if(!S.v){S.tc=S.tc||20;S.v=2}save();$('tcin')&&($('tcin').value=S.tc);render();toast('Respaldo restaurado')}catch(e){toast('Ese respaldo no es válido')}}
 
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
