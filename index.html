@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+<title>Calculadora Kiwy básica</title>
+<style>
+  :root {
+    --bg-color: #000000;
+    --card-bg: #141414;
+    --primary: #38bdf8;
+    --primary-btn: #0284c7;
+    --primary-active: #0369a1;
+    --accent: #4ade80;
+    --accent-bg: #052e16;
+    --text-white: #ffffff;
+    --text-light: #f1f5f9;
+    --border-color: #3a3a3a;
+    --active-border: #38bdf8;
+    --active-bg: #0c273d;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+    background-color: var(--bg-color);
+    color: var(--text-light);
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 6px 8px;
+  }
+
+  /* Mitad Superior (50% de pantalla) */
+  .top-section {
+    height: 58%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding-bottom: 6px;
+  }
+
+  /* Resultado Final */
+  .result-banner {
+    background: var(--accent-bg);
+    border: 3px solid var(--accent);
+    border-radius: 12px;
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 20%;
+  }
+
+  .result-left {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .result-title {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1.1;
+  }
+
+  .result-sub {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-light);
+    margin-top: 2px;
+  }
+
+  .result-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .result-amount {
+    font-size: clamp(36px, 9.5vw, 48px);
+    font-weight: 900;
+    color: var(--text-white);
+    line-height: 1;
+    letter-spacing: -1px;
+  }
+
+  .copy-btn {
+    background: var(--accent);
+    color: #000000;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 16px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+  }
+
+  .copy-btn:active {
+    transform: scale(0.96);
+    background: #22c55e;
+  }
+
+  /* Campos de Entrada */
+  .inputs-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    justify-content: space-between;
+    margin-top: 5px;
+  }
+
+  .input-row {
+    background: var(--card-bg);
+    border: 2px solid var(--border-color);
+    border-radius: 10px;
+    padding: 2px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 1;
+    cursor: pointer;
+  }
+
+  .input-row.active {
+    border: 3px solid var(--active-border);
+    background-color: var(--active-bg);
+  }
+
+  .input-row.secondary {
+    background: #0d0d0d;
+    border-color: #2c2c2c;
+  }
+
+  .input-row.secondary.active {
+    border: 3px solid var(--active-border);
+    background-color: var(--active-bg);
+  }
+
+  .input-label {
+    font-size: clamp(16px, 4.2vw, 19px);
+    font-weight: 800;
+    color: var(--text-light);
+    line-height: 1.1;
+  }
+
+  .input-val-group {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+
+  .input-unit {
+    font-size: clamp(18px, 4.5vw, 22px);
+    font-weight: 800;
+    color: var(--primary);
+  }
+
+  .input-value {
+    font-size: clamp(22px, 6vw, 30px);
+    font-weight: 900;
+    color: var(--text-white);
+    line-height: 1;
+  }
+
+  /* Mitad Inferior: Teclado Gigante (50% de pantalla) */
+  .keypad-section {
+    height: 42%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .key-btn {
+    font-size: clamp(32px, 8.5vw, 42px);
+    font-weight: 900;
+    border: 2px solid #475569;
+    border-radius: 12px;
+    background: #1e293b;
+    color: var(--text-white);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+  }
+
+  .key-btn:active {
+    background: #334155;
+    transform: scale(0.97);
+  }
+
+  .key-action {
+    background: #334155;
+    color: var(--text-light);
+    font-size: clamp(18px, 4.8vw, 24px);
+    font-weight: 800;
+  }
+
+  .key-next {
+    background: var(--primary-btn);
+    color: var(--text-white);
+    border-color: var(--primary);
+    font-size: clamp(20px, 5vw, 26px);
+    font-weight: 900;
+  }
+
+  .key-next:active {
+    background: var(--primary-active);
+  }
+
+  .topbar{display:flex;gap:6px;margin-top:5px}
+  .tb{flex:1;font-size:12px;padding-left:0;padding-right:0;background:#1e293b;border:2px solid #475569;color:#fff;border-radius:10px;font-size:15px;font-weight:800;padding:5px 2px}
+  .tb:active{background:#334155}
+  .chips{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,1fr);grid-auto-columns:max-content;gap:5px;overflow-x:auto;margin-top:5px;height:84px;flex:none;padding-bottom:2px}
+  .chips::-webkit-scrollbar{display:none}.chips{scrollbar-width:none}
+  .chip{background:#1e293b;border:2px solid #475569;color:#fff;border-radius:10px;padding:0 10px;font-size:14px;font-weight:800;white-space:nowrap}
+  .chip small{display:block;color:var(--primary);font-size:11px;font-weight:700}
+  .chip.sel{border-color:var(--accent);background:var(--accent-bg)}
+  .pair{display:flex;gap:4px;flex:1}
+  .pair .input-row{flex:1}
+  #toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);background:#fff;color:#000;font-weight:800;padding:8px 14px;border-radius:10px;display:none;z-index:99;max-width:90%;text-align:center;font-size:14px}
+  #adj{position:fixed;inset:0;background:#000;z-index:50;display:none;overflow-y:auto;padding:10px;max-width:600px;margin:0 auto}
+  #adj h2{font-size:20px;margin:6px 0}
+  #adj .row{display:flex;align-items:center;gap:6px;margin:4px 0;font-size:15px;font-weight:700}
+  #adj .row span.n{flex:1}
+  #adj input{width:80px;background:#141414;border:2px solid #3a3a3a;color:#fff;border-radius:8px;padding:6px;font-size:16px;text-align:right}
+  #adj .hd{color:var(--primary);font-size:12px;font-weight:700}
+  #adj .btn{width:100%;margin:8px 0;padding:12px;border-radius:10px;border:2px solid var(--primary);background:var(--primary-btn);color:#fff;font-weight:900;font-size:16px}
+  #adj .btn.g{background:#1e293b;border-color:#475569}
+  #adj p{font-size:13px;color:#94a3b8;margin:4px 0}
+  .cap{display:none}
+
+  .pair{flex:0 0 30px}
+  .pair .input-row{padding:0 10px;border-width:1px}
+  .pair .input-label{font-size:13px;font-weight:700}
+  .pair .input-value{font-size:16px}
+  .pair .input-unit{font-size:13px}
+  .inputs-list .input-row:not(.secondary) .input-label{font-size:clamp(20px,5.4vw,25px)}
+  .inputs-list .input-row:not(.secondary) .input-value{font-size:clamp(34px,9.5vw,46px)}
+  .inputs-list .input-row:not(.secondary) .input-unit{font-size:clamp(20px,5.4vw,26px)}
+  .chip{font-size:16px}
+  .chip small{font-size:13px}
+  .tb{font-size:13px}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<div class="top-section">
+  <div class="result-banner">
+    <div class="result-left">
+      <div class="result-title">PRECIO FINAL KIWY</div>
+      <div class="result-sub" id="baseTaxText">Base+Tax: $0</div>
+    </div>
+    <div class="result-right">
+      <div class="result-amount" id="precioFinal">$0</div>
+      <button class="copy-btn" id="copyBtn" onclick="copyTotal()">COPIAR</button>
+    </div>
+  </div>
+  <div class="topbar">
+    <button class="tb" id="tallaBtn" onclick="openTalla()">👟 TALLA</button>
+    <button class="tb" id="prodBtn" onclick="document.getElementById('cam3').click()">📸 FOTO</button>
+    <button class="tb" onclick="openAdj()">⚙</button>
+    <input type="file" id="cam3" accept="image/*" capture="environment" class="cap" onchange="setProd(this)">
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="inputs-list">
+    <div class="input-row active" id="box-precio" onclick="selectField('precio')">
+      <span class="input-label">Precio USD</span>
+      <div class="input-val-group"><span class="input-unit">$</span><span class="input-value" id="val-precio">0</span></div>
+    </div>
+    <div class="input-row" id="box-envio" onclick="selectField('envio')">
+      <span class="input-label">Envío MXN <small id="tipoTxt" style="color:#38bdf8;font-size:13px"></small></span>
+      <div class="input-val-group"><span class="input-unit">$</span><span class="input-value" id="val-envio">0</span></div>
+    </div>
+    <div class="input-row" id="box-ganancia" onclick="selectField('ganancia')">
+      <span class="input-label">Ganancia MXN</span>
+      <div class="input-val-group"><span class="input-unit">$</span><span class="input-value" id="val-ganancia">0</span></div>
+    </div>
+    <div class="pair">
+      <div class="input-row secondary" id="box-tax" onclick="selectField('tax')">
+        <span class="input-label">Tax</span>
+        <div class="input-val-group"><span class="input-value" id="val-tax">8</span><span class="input-unit">%</span></div>
+      </div>
+      <div class="input-row secondary" id="box-cambio" onclick="selectField('cambio')">
+        <span class="input-label">Cambio</span>
+        <div class="input-val-group"><span class="input-unit">$</span><span class="input-value" id="val-cambio">20</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="keypad-section">
+  <button class="key-btn" onclick="pressKey('7')">7</button>
+  <button class="key-btn" onclick="pressKey('8')">8</button>
+  <button class="key-btn" onclick="pressKey('9')">9</button>
+  <button class="key-btn key-action" onclick="backspace()">⌫</button>
+  <button class="key-btn" onclick="pressKey('4')">4</button>
+  <button class="key-btn" onclick="pressKey('5')">5</button>
+  <button class="key-btn" onclick="pressKey('6')">6</button>
+  <button class="key-btn key-action" onclick="clearField()">C</button>
+  <button class="key-btn" onclick="pressKey('1')">1</button>
+  <button class="key-btn" onclick="pressKey('2')">2</button>
+  <button class="key-btn" onclick="pressKey('3')">3</button>
+  <button class="key-btn key-next" onclick="nextField()">SIG ➔</button>
+  <button class="key-btn" onclick="pressKey('0')">0</button>
+  <button class="key-btn" onclick="pressKey('00')">00</button>
+  <button class="key-btn" onclick="pressKey('.')">.</button>
+  <button class="key-btn key-action" onclick="resetAll()">NUEVO</button>
+</div>
+
+<div id="shov" style="display:none;position:fixed;inset:0;background:#000;z-index:70;flex-direction:column;align-items:center;padding:10px">
+  <p style="color:#fff;font-weight:800;font-size:16px;margin:4px 0 8px;text-align:center">Mantén presionada la foto y elige Compartir o Copiar</p>
+  <img id="shimg" style="flex:1;min-height:0;max-width:100%;object-fit:contain">
+  <button class="tb" style="margin-top:8px;padding:14px;width:100%;flex:none" onclick="g('shov').style.display='none'">CERRAR</button>
+</div>
+<div id="tov" style="display:none;position:fixed;inset:0;background:#000;z-index:65;flex-direction:column;padding:12px;max-width:600px;margin:0 auto">
+  <div style="color:#fff;font-weight:900;font-size:20px;margin-bottom:8px">Talla en EE.UU.</div>
+  <div style="display:flex;gap:8px;margin-bottom:8px">
+    <button class="tb" id="t-H" style="padding:14px;font-size:17px" onclick="setTG('H')">HOMBRE (−2)</button>
+    <button class="tb" id="t-M" style="padding:14px;font-size:17px" onclick="setTG('M')">MUJER (−3)</button>
+    <button class="tb" id="t-h" style="padding:14px;font-size:17px;max-width:90px" onclick="toggleHalf()">+½ no</button>
+  </div>
+  <div id="t-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex:1;align-content:start"></div>
+  <div style="display:flex;gap:8px;margin-top:8px">
+    <button class="tb" style="padding:14px;font-size:16px" onclick="clearTalla()">SIN TALLA</button>
+    <button class="tb" style="padding:14px;font-size:16px" onclick="g('tov').style.display='none'">CERRAR</button>
+  </div>
+</div>
+<div id="adj">
+  <h2>Ajustes de envío</h2>
+  <p>Envío por pieza = litros × costo por litro (caja ÷ litros ÷ aprovechamiento), con un mínimo. Puedes editar cualquier envío a mano.</p>
+  <div class="row"><span class="n">Costo por caja MXN</span><input id="a-caja" inputmode="decimal"></div>
+  <div class="row"><span class="n">Caja 72×44×57 (litros)</span><input id="a-lit" inputmode="decimal"></div>
+  <div class="row"><span class="n">Aprovechamiento %</span><input id="a-aprov" inputmode="decimal"></div>
+  <div class="row"><span class="n">Envío mínimo por pieza</span><input id="a-min" inputmode="decimal"></div>
+  <p id="a-perl"></p>
+  <button class="btn g" onclick="recalc()">Recalcular envíos desde litros</button>
+  <div class="row hd"><span class="n">TIPO DE PIEZA</span><span style="width:80px;text-align:right">Litros</span><span style="width:80px;text-align:right">Envío $</span><span style="width:60px;text-align:right">Piezas caja</span></div>
+  <div id="a-list"></div>
+  <h2>Ajustar con caja real</h2>
+  <p>Cuando llegue la caja a Iguala, anota las piezas por tipo (columna "Piezas caja") y el costo real total de esa caja. Se escalan todos los envíos para que cuadren.</p>
+  <div class="row"><span class="n">Costo real de la caja MXN</span><input id="a-real" inputmode="decimal"></div>
+  <p id="a-est"></p>
+  <button class="btn" onclick="calibrate()">Aplicar ajuste a los envíos</button>
+  <button class="btn" onclick="closeAdj()">GUARDAR Y CERRAR</button>
+  <button class="btn g" onclick="resetDefaults()">Restablecer valores iniciales</button>
+</div>
+
+<script>
+const DEF={caja:7061,lit:180.6,aprov:85,min:8,tipos:[
+ {n:'Gel',v:0,e:5},{n:'Loción',v:0,e:25},{n:'Perfume chico',v:0,e:50},{n:'Perfume mediano',v:0,e:80},{n:'Perfume grande',v:0,e:120},{n:'Vela',v:0,e:60},{n:'Muñequera',v:0,e:70},{n:'Cartera',v:0,e:70},{n:'Tenis',v:0,e:300},{n:'Mochila chica',v:0,e:150},{n:'Mochila grande',v:0,e:0},{n:'Bolsa chica',v:0,e:0},{n:'Bolsa grande',v:0,e:250},{n:'Set',v:0,e:0}]};
+function calcEnvio(c,v){let e=Math.max(c.min,v*(c.caja/c.lit)/(c.aprov/100));return e<20?Math.round(e):Math.round(e/5)*5}
+function fresh(){const c=JSON.parse(JSON.stringify(DEF));return c}
+let cfg;
+try{cfg=JSON.parse(localStorage.getItem('kiwy_v6'))}catch(e){}
+if(!cfg||!cfg.tipos){cfg=fresh();try{const o=JSON.parse(localStorage.getItem('kiwy_v5')||localStorage.getItem('kiwy_v4'));if(o){['caja','lit','aprov','min'].forEach(k=>{if(o[k])cfg[k]=o[k]})}}catch(e){}}
+function save(){try{localStorage.setItem('kiwy_v6',JSON.stringify(cfg))}catch(e){}}
+
+const allFields=['precio','tax','cambio','envio','ganancia'],quickFields=['precio','ganancia'];
+let activeField='precio',overwrite=true,selTipo=-1;
+let values={precio:'0',tax:'8',cambio:'20',envio:'0',ganancia:'0'};
+
+function toast(m,ms){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',ms||2500)}
+function renderChips(){const box=document.getElementById('chips');box.innerHTML='';
+ cfg.tipos.forEach((t,i)=>{const b=document.createElement('button');b.className='chip'+(i===selTipo?' sel':'');
+  b.textContent=t.n;const s=document.createElement('small');s.textContent=t.e?'$'+t.e:'$ —';b.appendChild(s);
+  b.onclick=()=>pickTipo(i);box.appendChild(b)})}
+function pickTipo(i){selTipo=i;values.envio=String(cfg.tipos[i].e);document.getElementById('tipoTxt').textContent='· '+cfg.tipos[i].n;
+ renderChips();updateDisplay();calculate()}
+function selectField(f){activeField=f;overwrite=true;allFields.forEach(x=>document.getElementById('box-'+x).classList.remove('active'));document.getElementById('box-'+f).classList.add('active')}
+function nextField(){const i=quickFields.indexOf(activeField);selectField(quickFields[(i+1)%quickFields.length])}
+function pressKey(k){let cur=values[activeField];
+ if(overwrite){overwrite=false;values[activeField]=k==='.'?'0.':k==='00'?'0':k}
+ else if(k==='.'){if(cur.includes('.'))return;values[activeField]=cur+'.'}
+ else values[activeField]=cur==='0'?(k==='00'?'0':k):cur+k;
+ if(activeField==='envio')document.getElementById('tipoTxt').textContent='· manual';
+ updateDisplay();calculate()}
+function backspace(){overwrite=false;const c=values[activeField];values[activeField]=c.length<=1?'0':c.slice(0,-1);updateDisplay();calculate()}
+function clearField(){values[activeField]='0';overwrite=true;updateDisplay();calculate()}
+function resetAll(){lastPhoto=null;talla=null;try{showTalla()}catch(e){}const pb=document.getElementById('prodBtn');if(pb)pb.textContent='📸 FOTO';values.precio='0';values.ganancia='0';values.envio='0';selTipo=-1;document.getElementById('tipoTxt').textContent='';renderChips();selectField('precio');updateDisplay();calculate()}
+function updateDisplay(){allFields.forEach(f=>document.getElementById('val-'+f).innerText=values[f])}
+const fm=n=>'$'+Math.round(n).toLocaleString('es-MX');
+function calculate(){const p=parseFloat(values.precio)||0,t=parseFloat(values.tax)||0,c=parseFloat(values.cambio)||0,e=parseFloat(values.envio)||0,g=parseFloat(values.ganancia)||0;
+ const base=p*(1+t/100)*c;document.getElementById('baseTaxText').innerText='Base+Tax: '+fm(base)+' + envío '+fm(e)+(talla?' · '+tallaTxt():'');
+ document.getElementById('precioFinal').innerText=fm(base+e+g)}
+function copyTotal(){const btn=document.getElementById('copyBtn');if(lastPhoto)copyPhoto(btn);else copyText(btn)}
+function copyText(btn){const text=document.getElementById('precioFinal').innerText+(talla?' · '+tallaTxt():'');
+ if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(text).then(()=>flashCopied(btn),()=>{});
+ else{const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();document.execCommand('copy');document.body.removeChild(t);flashCopied(btn)}}
+
+/* Talla USA -> México */
+let talla=null,tg='H',half=false;
+function tallaMX(){if(!talla)return null;const v=talla.us-(talla.g==='H'?2:3);return Number.isInteger(v)?String(v):v.toFixed(1)}
+function tallaTxt(){return talla?'Talla MX '+tallaMX():''}
+function openTalla(){tg=talla?talla.g:tg;renderTalla();g('tov').style.display='flex'}
+function setTG(x){tg=x;renderTalla()}
+function toggleHalf(){half=!half;renderTalla()}
+function renderTalla(){
+ ['H','M'].forEach(k=>{const b=g('t-'+k);b.style.borderColor=tg===k?'#4ade80':'#475569';b.style.background=tg===k?'#052e16':'#1e293b'});
+ const hb=g('t-h');hb.textContent=half?'+½ sí':'+½ no';hb.style.borderColor=half?'#4ade80':'#475569';
+ const G=g('t-grid');G.innerHTML='';
+ const lo=tg==='H'?6:4,hi=tg==='H'?15:12;
+ for(let n=lo;n<=hi;n++){const us=n+(half?0.5:0),mx=us-(tg==='H'?2:3);const b=document.createElement('button');b.className='key-btn';b.style.cssText='font-size:22px;height:64px;flex-direction:column;line-height:1.1';
+  b.textContent=us;const sm=document.createElement('small');sm.style.cssText='font-size:12px;color:#38bdf8';sm.textContent='MX '+mx;b.appendChild(sm);
+  b.onclick=()=>{talla={g:tg,us:us};g('tov').style.display='none';showTalla()};G.appendChild(b)}}
+function showTalla(){const b=g('tallaBtn');b.textContent=talla?'👟 MX '+tallaMX():'👟 TALLA';calculate()}
+function clearTalla(){talla=null;g('tov').style.display='none';showTalla()}
+
+/* Foto del producto para compartir */
+let lastPhoto=null;
+function setPhoto(f){lastPhoto=f;const b=document.getElementById('prodBtn');if(b)b.textContent='📸 FOTO ✓'}
+function setProd(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;setPhoto(f);toast('Foto guardada. Al COPIAR sale con el precio.')}
+function makeShare(){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const m=1280,k=Math.min(1,m/Math.max(img.width,img.height));const w=Math.round(img.width*k),h=Math.round(img.height*k),bar=Math.round(Math.max(90,h*0.13));
+ const c=document.createElement('canvas');c.width=w;c.height=h+bar;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);x.fillStyle='#052e16';x.fillRect(0,h,w,bar);
+ x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';const pr=document.getElementById('precioFinal').innerText,tt=tallaTxt(),txt=tt?pr+'  ·  '+tt:pr;let fs=Math.round(bar*0.62);x.font='900 '+fs+'px sans-serif';while(x.measureText(txt).width>w*0.94&&fs>20){fs-=2;x.font='900 '+fs+'px sans-serif'}x.fillText(txt,w/2,h+bar/2);
+ c.toBlob(b=>b?res(b):rej(),'image/png')};img.onerror=rej;img.src=URL.createObjectURL(lastPhoto)})}
+async function copyPhoto(btn){
+ try{const b=await makeShare();
+  if(navigator.clipboard&&window.ClipboardItem&&window.isSecureContext){
+   try{await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);toast('Foto con precio copiada. Pégala en WhatsApp.',3500);flashCopied(btn);return}catch(e){}}
+  const u=URL.createObjectURL(b);g('shimg').src=u;g('shov').style.display='flex'
+ }catch(e){toast('No pude armar la foto, copio solo el precio.');copyText(btn)}}
+function flashCopied(btn){const o='COPIAR';btn.innerText='¡LISTO!';btn.style.background='#fff';setTimeout(()=>{btn.innerText=o;btn.style.background=''},1200)}
+
+/* Ajustes */
+const g=id=>document.getElementById(id);
+function openAdj(){g('a-caja').value=cfg.caja;g('a-lit').value=cfg.lit;g('a-aprov').value=cfg.aprov;g('a-min').value=cfg.min;g('a-real').value='';
+ const L=g('a-list');L.innerHTML='';
+ cfg.tipos.forEach((t,i)=>{const r=document.createElement('div');r.className='row';
+  const n=document.createElement('span');n.className='n';n.textContent=t.n;r.appendChild(n);
+  [['v',t.v],['e',t.e],['q','']].forEach(([k,val])=>{const x=document.createElement('input');x.inputMode='decimal';x.id='t-'+k+'-'+i;x.value=val;if(k==='q'){x.style.width='60px';x.oninput=est}r.appendChild(x)});L.appendChild(r)});
+ g('adj').style.display='block';updatePerL();est()}
+function readCfg(){cfg.caja=parseFloat(g('a-caja').value)||cfg.caja;cfg.lit=parseFloat(g('a-lit').value)||cfg.lit;cfg.aprov=parseFloat(g('a-aprov').value)||cfg.aprov;const m=parseFloat(g('a-min').value);cfg.min=isNaN(m)?cfg.min:m;
+ cfg.tipos.forEach((t,i)=>{t.v=parseFloat(g('t-v-'+i).value)||t.v;const e=parseFloat(g('t-e-'+i).value);if(!isNaN(e))t.e=e})}
+function updatePerL(){g('a-perl').textContent='Costo por litro: $'+(cfg.caja/cfg.lit).toFixed(1)+' · con aprovechamiento: $'+(cfg.caja/cfg.lit/(cfg.aprov/100)).toFixed(1)}
+function est(){let tot=0,n=0;cfg.tipos.forEach((t,i)=>{const q=parseFloat(g('t-q-'+i).value)||0;n+=q;tot+=q*(parseFloat(g('t-e-'+i).value)||0)});
+ g('a-est').textContent=n?'Estimado actual de esas '+n+' piezas: '+fm(tot):'Aún no anotas piezas.'}
+function recalc(){readCfg();cfg.tipos.forEach((t,i)=>{if(t.v>0)t.e=calcEnvio(cfg,t.v);g('t-e-'+i).value=t.e});updatePerL();est();toast('Envíos recalculados')}
+function calibrate(){readCfg();let tot=0;cfg.tipos.forEach((t,i)=>tot+=(parseFloat(g('t-q-'+i).value)||0)*t.e);
+ const real=parseFloat(g('a-real').value)||0;if(!tot||!real){toast('Anota piezas por tipo y el costo real de la caja');return}
+ const f=real/tot;cfg.tipos.forEach((t,i)=>{const e=t.e*f;t.e=e<20?Math.max(1,Math.round(e)):Math.round(e/5)*5;g('t-e-'+i).value=t.e});
+ toast('Envíos ajustados ×'+f.toFixed(2));est()}
+function closeAdj(){readCfg();save();g('adj').style.display='none';renderChips();if(selTipo>=0)pickTipo(selTipo)}
+function resetDefaults(){cfg=fresh();save();openAdj();renderChips();toast('Valores iniciales restaurados')}
+
+renderChips();calculate();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
