@@ -97,10 +97,14 @@ function head(){
   bar();
 }
 function bar(){
-  var c=sum('compras','mxn'),g=sum('gastos','mxn'),k=costoCaja().env;
-  if(!$('tcin')){$('bar').innerHTML='<div class="g"><div class="gd">GASTADO EN EL VIAJE</div><div class="gt" id="gt"></div><div class="gd" id="gdd"></div></div><label>Tipo de cambio<input id="tcin" type="number" inputmode="decimal" oninput="setTC(this.value)"></label>';$('tcin').value=S.tc}
-  $('gt').textContent=fm(c+g+k);
-  $('gdd').textContent='Compras '+fm(c)+' · Gastos '+fm(g)+' · Cajas '+fm(k);
+  var c=sum('compras','mxn'),g=sum('gastos','mxn'),k=costoCaja().env,l,v,d='';
+  if(tab==='compras'){l='TOTAL DE COMPRAS';v=c;d=fu(sum('compras','usd'))+' en dólares · '+mine('compras').length+' compras'}
+  else if(tab==='gastos'){l='TOTAL DE GASTOS DE VIAJE';v=g;d=fu(sum('gastos','usd'))+' en dólares · '+mine('gastos').length+' gastos'}
+  else if(tab==='cajas'){l='TOTAL DE GASTOS DE CAJAS';v=k;d=costoCaja().n+' cajas'}
+  else if(tab==='pedidos'){var p=0;mine('pedidos').forEach(function(x){p+=x.cant*x.precio});l='TOTAL VENDIDO EN PEDIDOS';v=p;d=mine('pedidos').length+' piezas pedidas'}
+  else{l='TOTAL GASTADO EN EL VIAJE';v=c+g+k;d='Compras '+fm(c)+' · Gastos '+fm(g)+' · Cajas '+fm(k)}
+  if(!$('tcin')){$('bar').innerHTML='<div class="g"><div class="gd" id="gl"></div><div class="gt" id="gt"></div><div class="gd" id="gdd"></div></div><label>Tipo de cambio<input id="tcin" type="number" inputmode="decimal" oninput="setTC(this.value)"></label>';$('tcin').value=S.tc}
+  $('gl').textContent=l;$('gt').textContent=fm(v);$('gdd').textContent=d;
 }
 function setTC(v){var n=parseFloat(v);if(n>0){S.tc=n;save()}}
 function go(t){tab=t;render()}
