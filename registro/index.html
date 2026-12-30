@@ -53,13 +53,14 @@ select.f{flex:1}
 <body>
 <div id="toast"></div>
 <input type="file" id="fi" accept="image/*" style="display:none" onchange="gotFoto(this)">
-<header><h1>Kiwy Registro</h1><select id="viaje" onchange="setViaje(this.value)"></select><button class="btn sm" onclick="nuevoViaje()">+ Viaje</button></header>
+<header><h1>Kiwy Registro</h1><select id="viaje" onchange="setViaje(this.value)"></select><button class="btn sm" onclick="nuevoViaje()">+ Viaje</button><span id="cloud" class="muted"></span></header>
 <div id="bar"></div>
 <main id="main"></main>
 <nav id="nav"></nav>
 <datalist id="dl-cli"></datalist>
 <datalist id="dl-tienda"><option>Perfumería</option><option>Victoria's Secret</option><option>Bath & Body Works</option><option>Guess</option><option>Michael Kors</option><option>Coach</option><option>Burlington</option><option>Ross</option></datalist>
 <datalist id="dl-tarj"><option>Inbursa</option><option>Invex</option><option>Banamex</option><option>HSBC</option><option>Like U</option><option>Free</option><option>Platinum</option><option>Amex</option><option>BBVA débito</option><option>Mercado Pago</option><option>Efectivo</option></datalist>
+<script src="../sync.js"></script>
 <script>
 var KEY='kiwy_registro_v1';
 var CATS=['Boletos México','Boletos Iguala','Airbnb','Vuelos','Renta de carro','Cruce (Cbx)','I-94','Gasolina','Comida','Uber','Taxi Iguala','Recarga de celular','Regalos','Generosidad','Impuestos','Otros'];
@@ -121,7 +122,7 @@ function bar(){
 function setTC(v){var n=parseFloat(v);if(n>0){S.tc=n;save()}}
 function go(t){tab=t;render()}
 function setViaje(v){S.viaje=v;save();render()}
-function nuevoViaje(){var n=prompt('Nombre del viaje (ej. Ene 2027)');if(!n)return;n=n.trim();if(!n)return;if(S.viajes.indexOf(n)<0)S.viajes.push(n);S.viaje=n;save();render()}
+function nuevoViaje(){var n=prompt('Nombre del viaje (ej. Ene 2027)');if(!n)return;n=n.trim();if(!n)return;if(S.viajes.indexOf(n)<0)S.viajes.push(n);S.viaje=n;S.actual=n;S.md=1;save();render()}
 function render(){head();({pedidos:rPedidos,compras:rCompras,gastos:rGastos,cajas:rCajas,lista:rLista,precios:rPrecios,resumen:rResumen})[tab]()}
 /* monto en dos monedas: devuelve {usd,mxn,tc} o null */
 function leerMonto(pu,pm,pt){
@@ -221,7 +222,7 @@ function gotFoto(inp){
   var img=new Image();img.onload=function(){
     var k=Math.min(1,480/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-    fset(S.viaje+'|'+PCODE,c.toDataURL('image/jpeg',0.65)).then(function(){toast('Foto guardada en '+PCODE);if(tab==='lista')rLista();else render()})};
+    var dd=c.toDataURL('image/jpeg',0.6),pc=PCODE;if(window.KS&&KS.on)KS.push('fotos',kid(S.viaje+'_'+pc),{viaje:S.viaje,code:pc,d:dd});fset(S.viaje+'|'+PCODE,dd).then(function(){toast('Foto guardada en '+PCODE);if(tab==='lista')rLista();else render()})};
   img.onerror=function(){toast('No pude leer esa foto')};img.src=URL.createObjectURL(f);
 }
 function grupos(){
@@ -300,7 +301,7 @@ function rCajas(){
 function totalGastos(){return sum('gastos','mxn')}
 function costoCaja(){var c=cajaData(),env=c.flete+c.paq+c.prop+c.emp*S.tc,g=totalGastos();return{env:env,total:env+g,porCaja:c.n?(env+g)/c.n:0,n:c.n}}
 function calcCaja(){
-  var c=cajaData();c.flete=num('k1');c.paq=num('k2');c.prop=num('k3');c.emp=num('k4');c.n=num('k5');save();
+  var c=cajaData();c.flete=num('k1');c.paq=num('k2');c.prop=num('k3');c.emp=num('k4');c.n=num('k5');S.md=1;save();
   var r=costoCaja();$('k-t').textContent=fm(r.env);$('k-g').textContent=fm(totalGastos());$('k-p').textContent=r.n?fm(r.porCaja):'—';bar();
 }
 
@@ -324,6 +325,65 @@ function respaldo(){copy(JSON.stringify(S),'Respaldo copiado')}
 function restaurar(){var t=$('rb').value.trim();if(!t)return;try{var o=JSON.parse(t);if(!o.viajes||!o.pedidos)throw 1;if(!confirm('Esto reemplaza los datos de este celular. ¿Continuar?'))return;S=o;if(!S.v){S.tc=S.tc||20;S.v=2}save();$('tcin')&&($('tcin').value=S.tc);render();toast('Respaldo restaurado')}catch(e){toast('Ese respaldo no es válido')}}
 
 try{var q=new URLSearchParams(location.search);if(q.has('text')||q.has('title')){SH=((q.get('title')||'')+' '+(q.get('text')||'')).trim()||' ';tab='pedidos';history.replaceState(null,'',location.pathname)}}catch(e){}
+/* SYNC con la nube (Firebase) */
+var LS={},RDY={},PEND={},_save=save;
+save=function(){_save();ksPush()};
+function skey(o){return JSON.stringify(o,Object.keys(o).sort())}
+function ksPush(){clearTimeout(ksPush.h);ksPush.h=setTimeout(doPush,400)}
+function doPush(){
+  if(!(window.KS&&KS.on&&KS.push))return;
+  ['pedidos','clientes','compras','gastos'].forEach(function(c){
+    if(!RDY[c])return;LS[c]=LS[c]||{};var seen={};
+    S[c].forEach(function(it){seen[it.id]=1;var j=skey(it);if(LS[c][it.id]!==j){LS[c][it.id]=j;KS.push(c,it.id,it)}});
+    Object.keys(LS[c]).forEach(function(id){if(!seen[id]&&LS[c][id]!=='D'){LS[c][id]='D';KS.push(c,id,{_del:true,viaje:'',ts:Date.now()})}});
+  });
+  if(RDY.cat){LS.cat=LS.cat||{};Object.keys(S.cats).forEach(function(v){Object.keys(S.cats[v]).forEach(function(code){var e=S.cats[v][code],it={viaje:v,code:code,p:e.p,t:e.t||''},id=kid(v+'_'+code),j=skey(it);if(LS.cat[id]!==j){LS.cat[id]=j;KS.push('cat',id,it)}})})}
+  if(RDY.meta&&S.md){S.md=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}KS.push('meta','x',{viaje:S.actual||S.viaje,viajes:S.viajes,cajas:JSON.stringify(S.cajas),ts:Date.now()})}
+}
+function ksRender(){
+  var a=document.activeElement;
+  if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){setTimeout(ksRender,3000);return}
+  if(tab==='precios')head();else render();
+}
+function cloudTxt(){var p=Object.keys(PEND).some(function(k){return PEND[k]});$('cloud').textContent=(window.KS&&KS.on)?(p?'☁⏳':'☁✓'):''}
+function ksRecv(c,ch){
+  LS[c]=LS[c]||{};var chg=false;
+  ch.forEach(function(x){var d=x.data;
+    if(d._del){if(S[c].some(function(i){return i.id===x.id})){S[c]=S[c].filter(function(i){return i.id!==x.id});chg=true}LS[c][x.id]='D';return}
+    var j=skey(d),idx=-1;S[c].forEach(function(i,k){if(i.id===x.id)idx=k});
+    if(idx<0){S[c].push(d);chg=true}else if(skey(S[c][idx])!==j){S[c][idx]=d;chg=true}
+    LS[c][x.id]=j});
+  RDY[c]=1;if(chg){_save();ksRender()}ksPush();
+}
+function ksCat(ch){
+  LS.cat=LS.cat||{};var chg=false;
+  ch.forEach(function(x){var d=x.data,v=d.viaje||S.viaje;S.cats[v]=S.cats[v]||{};var cur=S.cats[v][d.code];
+    if(!cur||cur.p!==d.p||(cur.t||'')!==(d.t||'')){S.cats[v][d.code]={p:d.p,t:d.t||''};chg=true}
+    LS.cat[kid(v+'_'+d.code)]=skey({viaje:v,code:d.code,p:d.p,t:d.t||''})});
+  RDY.cat=1;if(chg){_save();ksRender()}ksPush();
+}
+function ksFotos(ch){
+  var n=0;
+  ch.forEach(function(x){var d=x.data;if(!d.d)return;n++;fset((d.viaje||S.viaje)+'|'+d.code,d.d).then(function(){fillThumbs()})});
+}
+function ksMeta(ch){
+  ch.forEach(function(x){var d=x.data;if(!d||x.id!=='x')return;
+    var old=S.actual;S.actual=d.viaje;if(d.viajes)d.viajes.forEach(function(v){if(S.viajes.indexOf(v)<0)S.viajes.push(v)});
+    if(S.viajes.indexOf(d.viaje)<0)S.viajes.push(d.viaje);
+    if(!old||S.viaje===old)S.viaje=d.viaje;
+    try{if(d.cajas&&!S.md)S.cajas=JSON.parse(d.cajas)}catch(e){}
+    _save();ksRender()});
+  if(!ch.length&&!S.actual){S.actual=S.viaje;S.md=1}
+  RDY.meta=1;ksPush();
+}
+if(typeof whenSync==='function')whenSync(function(){
+  function pend(c){return function(ch,md){PEND[c]=md.hasPendingWrites;cloudTxt()}}
+  ['pedidos','clientes','compras','gastos'].forEach(function(c){var p=pend(c);KS.sub(c,function(ch,md){ksRecv(c,ch);p(ch,md)})});
+  KS.sub('cat',function(ch,md){ksCat(ch);PEND.cat=md.hasPendingWrites;cloudTxt()});
+  KS.sub('fotos',function(ch){ksFotos(ch)});
+  KS.sub('meta',function(ch){ksMeta(ch)});
+  cloudTxt();
+});
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 </script>
