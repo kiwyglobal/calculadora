@@ -74,7 +74,15 @@ if(!S.v){ /* migración desde la primera versión */
   S.v=2;
 }
 S.clientes=S.clientes||[];S.cats=S.cats||{};S.tomados=S.tomados||{};
-var tab='pedidos',SH=null;
+var SH=null;
+try{var q0=new URLSearchParams(location.search);if(q0.get('m'))localStorage.setItem('kiwy_mode',q0.get('m'))}catch(e){}
+var MODE=localStorage.getItem('kiwy_mode')||'todo';
+function tabsModo(){
+  var all={pedidos:'Pedidos',compras:'Compras',gastos:'Gastos',cajas:'Cajas',lista:'Lista',precios:'Precios',resumen:'Resumen'};
+  var ks=MODE==='esposa'?['pedidos','lista','precios']:MODE==='israel'?(S.verPed?['pedidos','compras','gastos','cajas','lista','resumen']:['compras','gastos','cajas','resumen']):['pedidos','compras','gastos','cajas','lista','precios','resumen'];
+  return ks.map(function(k){return [k,all[k]]});
+}
+var tab=tabsModo()[0][0];
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -93,7 +101,7 @@ function mine(a){return S[a].filter(function(x){return x.viaje===S.viaje})}
 function sum(a,k){var t=0;mine(a).forEach(function(x){t+=x[k]||0});return t}
 function head(){
   var sel=$('viaje');sel.innerHTML=S.viajes.map(function(v){return '<option'+(v===S.viaje?' selected':'')+'>'+esc(v)+'</option>'}).join('');
-  var tabs=[['pedidos','Pedidos'],['compras','Compras'],['gastos','Gastos'],['cajas','Cajas'],['lista','Lista'],['resumen','Resumen']];
+  var tabs=tabsModo();$('bar').style.display=tab==='precios'?'none':'';
   $('nav').innerHTML=tabs.map(function(t){return '<button class="'+(tab===t[0]?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join('');
   var cl={};nombres().forEach(function(n){cl[n]=1});
   $('dl-cli').innerHTML=Object.keys(cl).map(function(c){return '<option>'+esc(c)+'</option>'}).join('');
@@ -114,7 +122,7 @@ function setTC(v){var n=parseFloat(v);if(n>0){S.tc=n;save()}}
 function go(t){tab=t;render()}
 function setViaje(v){S.viaje=v;save();render()}
 function nuevoViaje(){var n=prompt('Nombre del viaje (ej. Ene 2027)');if(!n)return;n=n.trim();if(!n)return;if(S.viajes.indexOf(n)<0)S.viajes.push(n);S.viaje=n;save();render()}
-function render(){head();({pedidos:rPedidos,compras:rCompras,gastos:rGastos,cajas:rCajas,lista:rLista,resumen:rResumen})[tab]()}
+function render(){head();({pedidos:rPedidos,compras:rCompras,gastos:rGastos,cajas:rCajas,lista:rLista,precios:rPrecios,resumen:rResumen})[tab]()}
 /* monto en dos monedas: devuelve {usd,mxn,tc} o null */
 function leerMonto(pu,pm,pt){
   var usd=num(pu),mxn=num(pm),tc=num(pt)||S.tc;
@@ -234,6 +242,8 @@ function rLista(){
   $('main').innerHTML=h+'</div>';fillThumbs();
 }
 
+function rPrecios(){$('main').innerHTML='<iframe src="../" style="width:100%;height:calc(100dvh - 120px);border:0;border-radius:8px"></iframe>'}
+
 /* agrupar por día */
 function porDia(arr){var o={};arr.forEach(function(x){(o[x.fecha||'sin fecha']=o[x.fecha||'sin fecha']||[]).push(x)});return Object.keys(o).sort().reverse().map(function(f){return{f:f,items:o[f]}})}
 
@@ -306,6 +316,7 @@ function rResumen(){
   function lista(t,o){var ks=Object.keys(o);if(!ks.length)return '';return '<div class="card"><h3>'+t+'</h3>'+ks.map(function(k){return '<div class="kv"><span>'+esc(k)+'</span><b>'+fm(o[k])+'</b></div>'}).join('')+'</div>'}
   function orden(o){var n={};Object.keys(o).sort(function(a,b){return o[b]-o[a]}).forEach(function(k){n[k]=o[k]});return n}
   h+=lista('Compras por día',pd)+lista('Compras por tarjeta',orden(pt))+lista('Compras por tienda',orden(ts))+lista('Gastos de viaje por categoría',orden(gc));
+  if(MODE==='israel')h+='<div class="card"><h3>Clientes y pedidos</h3><div class="row"><button class="btn g" onclick="S.verPed=!S.verPed;save();render()">'+(S.verPed?'Ocultar':'Mostrar')+' clientes y pedidos</button></div></div>';
   h+='<div class="card"><h3>Respaldo</h3><p class="muted">Tus datos se guardan en este celular. Copia el respaldo de vez en cuando y guárdalo (por ejemplo en notas o WhatsApp contigo mismo).</p><div class="row"><button class="btn g" onclick="respaldo()">Copiar respaldo</button></div><textarea id="rb" rows="3" placeholder="Pega aquí un respaldo para restaurar"></textarea><div class="row"><button class="btn g" onclick="restaurar()">Restaurar respaldo</button></div></div>';
   $('main').innerHTML=h;
 }
