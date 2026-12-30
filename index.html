@@ -279,6 +279,7 @@
   <div class="topbar">
     <button class="tb" id="tallaBtn" onclick="openTalla()">👟 TALLA</button>
     <button class="tb" id="prodBtn" onclick="document.getElementById('cam3').click()">📸 FOTO</button>
+    <button class="tb" onclick="catMenu()">🔢 CÓD</button>
     <button class="tb" onclick="openAdj()">⚙</button>
     <input type="file" id="cam3" accept="image/*" capture="environment" class="cap" onchange="setProd(this)">
   </div>
@@ -397,14 +398,14 @@ function pressKey(k){let cur=values[activeField];
  updateDisplay();calculate()}
 function backspace(){overwrite=false;const c=values[activeField];values[activeField]=c.length<=1?'0':c.slice(0,-1);updateDisplay();calculate()}
 function clearField(){values[activeField]='0';overwrite=true;updateDisplay();calculate()}
-function resetAll(){lastPhoto=null;talla=null;try{showTalla()}catch(e){}const pb=document.getElementById('prodBtn');if(pb)pb.textContent='📸 FOTO';values.precio='0';values.ganancia='0';values.envio='0';selTipo=-1;document.getElementById('tipoTxt').textContent='';renderChips();selectField('precio');updateDisplay();calculate()}
+function resetAll(){curCode=null;lastPhoto=null;talla=null;try{showTalla()}catch(e){}const pb=document.getElementById('prodBtn');if(pb)pb.textContent='📸 FOTO';values.precio='0';values.ganancia='0';values.envio='0';selTipo=-1;document.getElementById('tipoTxt').textContent='';renderChips();selectField('precio');updateDisplay();calculate()}
 function updateDisplay(){allFields.forEach(f=>document.getElementById('val-'+f).innerText=values[f])}
 const fm=n=>'$'+Math.round(n).toLocaleString('es-MX');
 function calculate(){const p=parseFloat(values.precio)||0,t=parseFloat(values.tax)||0,c=parseFloat(values.cambio)||0,e=parseFloat(values.envio)||0,g=parseFloat(values.ganancia)||0;
  const base=p*(1+t/100)*c;document.getElementById('baseTaxText').innerText='Base+Tax: '+fm(base)+' + envío '+fm(e)+(talla?' · '+tallaTxt():'');
  document.getElementById('precioFinal').innerText=fm(base+e+g)}
 function copyTotal(){const btn=document.getElementById('copyBtn');if(lastPhoto)copyPhoto(btn);else copyText(btn)}
-function copyText(btn){const text=document.getElementById('precioFinal').innerText+(talla?' · '+tallaTxt():'');
+function copyText(btn){const text=stampCode()+' · '+document.getElementById('precioFinal').innerText+(talla?' · '+tallaTxt():'');
  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(text).then(()=>flashCopied(btn),()=>{});
  else{const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();document.execCommand('copy');document.body.removeChild(t);flashCopied(btn)}}
 
@@ -432,7 +433,7 @@ function setPhoto(f){lastPhoto=f;const b=document.getElementById('prodBtn');if(b
 function setProd(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;setPhoto(f);toast('Foto guardada. Al COPIAR sale con el precio.')}
 function makeShare(){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const m=1280,k=Math.min(1,m/Math.max(img.width,img.height));const w=Math.round(img.width*k),h=Math.round(img.height*k),bar=Math.round(Math.max(90,h*0.13));
  const c=document.createElement('canvas');c.width=w;c.height=h+bar;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);x.fillStyle='#052e16';x.fillRect(0,h,w,bar);
- x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';const pr=document.getElementById('precioFinal').innerText,tt=tallaTxt(),txt=tt?pr+'  ·  '+tt:pr;let fs=Math.round(bar*0.62);x.font='900 '+fs+'px sans-serif';while(x.measureText(txt).width>w*0.94&&fs>20){fs-=2;x.font='900 '+fs+'px sans-serif'}x.fillText(txt,w/2,h+bar/2);
+ x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';const pr=document.getElementById('precioFinal').innerText,tt=tallaTxt(),cd=stampCode(),txt=cd+'  ·  '+(tt?pr+'  ·  '+tt:pr);let fs=Math.round(bar*0.62);x.font='900 '+fs+'px sans-serif';while(x.measureText(txt).width>w*0.94&&fs>20){fs-=2;x.font='900 '+fs+'px sans-serif'}x.fillText(txt,w/2,h+bar/2);
  c.toBlob(b=>b?res(b):rej(),'image/png')};img.onerror=rej;img.src=URL.createObjectURL(lastPhoto)})}
 async function copyPhoto(btn){
  try{const b=await makeShare();
@@ -440,6 +441,19 @@ async function copyPhoto(btn){
    try{await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);toast('Foto con precio copiada. Pégala en WhatsApp.',3500);flashCopied(btn);return}catch(e){}}
   const u=URL.createObjectURL(b);g('shimg').src=u;g('shov').style.display='flex'
  }catch(e){toast('No pude armar la foto, copio solo el precio.');copyText(btn)}}
+/* Códigos y catálogo: cada celular tiene su letra (A, B, C...) */
+let curCode=null;
+function kpref(){let p=localStorage.getItem('kiwy_pref');if(!p){p=(prompt('Letra de este celular para los códigos (A, B o C)','A')||'A').trim().toUpperCase().slice(0,2)||'A';localStorage.setItem('kiwy_pref',p)}return p}
+function kcat(){try{return JSON.parse(localStorage.getItem('kiwy_cat'))||{}}catch(e){return {}}}
+function stampCode(){const cat=kcat();if(!curCode){const n=(parseInt(localStorage.getItem('kiwy_n'))||0)+1;localStorage.setItem('kiwy_n',n);curCode=kpref()+n}
+ cat[curCode]={p:parseInt(document.getElementById('precioFinal').innerText.replace(/[^0-9]/g,''))||0,t:talla?tallaMX():''};
+ localStorage.setItem('kiwy_cat',JSON.stringify(cat));return curCode}
+function catMenu(){const n=Object.keys(kcat()).length;const r=prompt('Catálogo de este viaje: '+n+' productos.\n1 = copiar catálogo\n2 = cambiar la letra de este celular\n3 = empezar viaje nuevo (borra el catálogo y reinicia en 1)','1');
+ if(r==='1'){const c=kcat();const t=Object.keys(c).map(k=>k+'='+c[k].p+(c[k].t?'|'+c[k].t:'')).join('\n');
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(()=>toast('Catálogo copiado. Pégalo en WhatsApp o en la app de registro.',3500),()=>{});
+  else{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');document.body.removeChild(a);toast('Catálogo copiado',3000)}}
+ else if(r==='2'){localStorage.removeItem('kiwy_pref');kpref();toast('Letra: '+localStorage.getItem('kiwy_pref'))}
+ else if(r==='3'&&confirm('¿Borrar el catálogo y empezar en 1?')){localStorage.removeItem('kiwy_cat');localStorage.setItem('kiwy_n',0);curCode=null;toast('Viaje nuevo listo')}}
 function flashCopied(btn){const o='COPIAR';btn.innerText='¡LISTO!';btn.style.background='#fff';setTimeout(()=>{btn.innerText=o;btn.style.background=''},1200)}
 
 /* Ajustes */
