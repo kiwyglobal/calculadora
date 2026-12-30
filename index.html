@@ -367,6 +367,7 @@
   <button class="btn g" onclick="resetDefaults()">Restablecer valores iniciales</button>
 </div>
 
+<script src="sync.js"></script>
 <script>
 const DEF={caja:7061,lit:180.6,aprov:85,min:8,tipos:[
  {n:'Gel',v:0,e:5},{n:'Loción',v:0,e:25},{n:'Perfume chico',v:0,e:50},{n:'Perfume mediano',v:0,e:80},{n:'Perfume grande',v:0,e:120},{n:'Vela',v:0,e:60},{n:'Muñequera',v:0,e:70},{n:'Cartera',v:0,e:70},{n:'Tenis',v:0,e:300},{n:'Mochila chica',v:0,e:150},{n:'Mochila grande',v:0,e:0},{n:'Bolsa chica',v:0,e:0},{n:'Bolsa grande',v:0,e:250},{n:'Set',v:0,e:0}]};
@@ -434,7 +435,7 @@ function setProd(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;
 function makeShare(){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const m=1280,k=Math.min(1,m/Math.max(img.width,img.height));const w=Math.round(img.width*k),h=Math.round(img.height*k),bar=Math.round(Math.max(90,h*0.13));
  const c=document.createElement('canvas');c.width=w;c.height=h+bar;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);x.fillStyle='#052e16';x.fillRect(0,h,w,bar);
  x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';const pr=document.getElementById('precioFinal').innerText,tt=tallaTxt(),cd=stampCode(),txt=cd+'  ·  '+(tt?pr+'  ·  '+tt:pr);let fs=Math.round(bar*0.62);x.font='900 '+fs+'px sans-serif';while(x.measureText(txt).width>w*0.94&&fs>20){fs-=2;x.font='900 '+fs+'px sans-serif'}x.fillText(txt,w/2,h+bar/2);
- c.toBlob(b=>b?res(b):rej(),'image/png')};img.onerror=rej;img.src=URL.createObjectURL(lastPhoto)})}
+ try{pushFoto(img)}catch(e){}c.toBlob(b=>b?res(b):rej(),'image/png')};img.onerror=rej;img.src=URL.createObjectURL(lastPhoto)})}
 async function copyPhoto(btn){
  try{const b=await makeShare();
   if(navigator.clipboard&&window.ClipboardItem&&window.isSecureContext){
@@ -447,7 +448,11 @@ function kpref(){let p=localStorage.getItem('kiwy_pref');if(!p){p=(prompt('Letra
 function kcat(){try{return JSON.parse(localStorage.getItem('kiwy_cat'))||{}}catch(e){return {}}}
 function stampCode(){const cat=kcat();if(!curCode){const n=(parseInt(localStorage.getItem('kiwy_n'))||0)+1;localStorage.setItem('kiwy_n',n);curCode=kpref()+n}
  cat[curCode]={p:parseInt(document.getElementById('precioFinal').innerText.replace(/[^0-9]/g,''))||0,t:talla?tallaMX():''};
- localStorage.setItem('kiwy_cat',JSON.stringify(cat));return curCode}
+ localStorage.setItem('kiwy_cat',JSON.stringify(cat));
+ if(window.KS&&KS.on){const vi=KS.viaje||'',e=cat[curCode];KS.push('cat',kid(vi+'_'+curCode),{viaje:vi,code:curCode,p:e.p,t:e.t||''})}
+ return curCode}
+function pushFoto(img){if(!(window.KS&&KS.on)||!curCode)return;const k=Math.min(1,480/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);const vi=KS.viaje||'';KS.push('fotos',kid(vi+'_'+curCode),{viaje:vi,code:curCode,d:c.toDataURL('image/jpeg',0.6)})}
+try{whenSync(()=>KS.sub('meta',ch=>{ch.forEach(x=>{const v=x.data&&x.data.viaje;if(!v)return;const old=localStorage.getItem('kiwy_vj');KS.viaje=v;if(old!==null&&old!==v){localStorage.removeItem('kiwy_cat');localStorage.setItem('kiwy_n',0);curCode=null;toast('Viaje nuevo: '+v+'. Códigos reiniciados.',3500)}localStorage.setItem('kiwy_vj',v)})}))}catch(e){}
 function catMenu(){const n=Object.keys(kcat()).length;const r=prompt('Catálogo de este viaje: '+n+' productos.\n1 = copiar catálogo\n2 = cambiar la letra de este celular\n3 = empezar viaje nuevo (borra el catálogo y reinicia en 1)','1');
  if(r==='1'){const c=kcat();const t=Object.keys(c).map(k=>k+'='+c[k].p+(c[k].t?'|'+c[k].t:'')).join('\n');
   if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(()=>toast('Catálogo copiado. Pégalo en WhatsApp o en la app de registro.',3500),()=>{});
