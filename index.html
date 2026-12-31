@@ -444,12 +444,13 @@ async function copyPhoto(btn){
  }catch(e){toast('No pude armar la foto, copio solo el precio.');copyText(btn)}}
 /* Códigos y catálogo: cada celular tiene su letra (A, B, C...) */
 let curCode=null;
+function costoProd(){const p=parseFloat(values.precio)||0,t=parseFloat(values.tax)||0,c=parseFloat(values.cambio)||0,e=parseFloat(values.envio)||0;return Math.round(p*(1+t/100)*c+e)}
 function kpref(){let p=localStorage.getItem('kiwy_pref');if(!p){p=(prompt('Letra de este celular para los códigos (A, B o C)','A')||'A').trim().toUpperCase().slice(0,2)||'A';localStorage.setItem('kiwy_pref',p)}return p}
 function kcat(){try{return JSON.parse(localStorage.getItem('kiwy_cat'))||{}}catch(e){return {}}}
 function stampCode(){const cat=kcat();if(!curCode){const n=(parseInt(localStorage.getItem('kiwy_n'))||0)+1;localStorage.setItem('kiwy_n',n);curCode=kpref()+n}
- cat[curCode]={p:parseInt(document.getElementById('precioFinal').innerText.replace(/[^0-9]/g,''))||0,t:talla?tallaMX():''};
+ cat[curCode]={p:parseInt(document.getElementById('precioFinal').innerText.replace(/[^0-9]/g,''))||0,t:talla?tallaMX():'',c:costoProd()};
  localStorage.setItem('kiwy_cat',JSON.stringify(cat));
- if(window.KS&&KS.on){const vi=KS.viaje||'',e=cat[curCode];KS.push('cat',kid(vi+'_'+curCode),{viaje:vi,code:curCode,p:e.p,t:e.t||''})}
+ if(window.KS&&KS.on){const vi=KS.viaje||'',e=cat[curCode];KS.push('cat',kid(vi+'_'+curCode),{viaje:vi,code:curCode,p:e.p,t:e.t||'',c:e.c||0})}
  return curCode}
 function pushFoto(img){if(!(window.KS&&KS.on)||!curCode)return;const k=Math.min(1,480/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);const vi=KS.viaje||'';KS.push('fotos',kid(vi+'_'+curCode),{viaje:vi,code:curCode,d:c.toDataURL('image/jpeg',0.6)})}
 try{whenSync(()=>KS.sub('meta',ch=>{ch.forEach(x=>{const v=x.data&&x.data.viaje;if(!v)return;const old=localStorage.getItem('kiwy_vj');KS.viaje=v;if(old!==null&&old!==v){localStorage.removeItem('kiwy_cat');localStorage.setItem('kiwy_n',0);curCode=null;toast('Viaje nuevo: '+v+'. Códigos reiniciados.',3500)}localStorage.setItem('kiwy_vj',v)})}))}catch(e){}
