@@ -90,10 +90,10 @@ try{var q0=new URLSearchParams(location.search);if(q0.get('m'))localStorage.setI
 var MODE=localStorage.getItem('kiwy_mode')||'todo';
 function tabsModo(){
   var all={pedidos:'Pedidos',clientes:'Clientes',compras:'Compras',gastos:'Gastos',cajas:'Cajas',precios:'Precios',resumen:'Resumen'};
-  var ks=MODE==='esposa'?['pedidos','clientes','precios']:MODE==='israel'?(S.verPed?['pedidos','clientes','compras','gastos','cajas','resumen']:['compras','gastos','cajas','resumen']):['pedidos','clientes','compras','gastos','cajas','precios','resumen'];
+  var ks=MODE==='esposa'?['pedidos','clientes','precios']:MODE==='israel'?['pedidos','clientes','compras','gastos','cajas','precios','resumen']:['pedidos','clientes','compras','gastos','cajas','precios','resumen'];
   return ks.map(function(k){return [k,all[k]]});
 }
-var tab=tabsModo()[0][0];
+var tab=MODE==='israel'?'compras':tabsModo()[0][0];
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -199,9 +199,9 @@ function formBase(b){
 function leerBase(){var o={};BF.forEach(function(f){o[f[0]]=val('b_'+f[0])});o.tel=o.tel.replace(/\D/g,'');return o}
 function rClientes(){
   var q=nk(BQ),res=S.base.filter(function(b){return !q||nk(b.nombre+' '+b.ciudad+' '+b.estado+' '+b.tel).indexOf(q)>=0}).sort(function(a,b){return nk(a.nombre)<nk(b.nombre)?-1:1}),h='';
+  h+='<div class="card"><h3>Nuevo cliente</h3>'+(EDB===null?formBase()+'<div class="row"><button class="btn ok" onclick="guardarBase()">＋ AGREGAR NUEVO CLIENTE</button></div>':'<p class="muted">Termina primero la edición de abajo.</p>')+'</div>';
   h+='<div class="card"><h3>Buscar cliente</h3><div class="row"><input id="bq" placeholder="Nombre, ciudad o teléfono" value="'+esc(BQ)+'" oninput="BQ=this.value;listaBase()"></div></div>';
   h+='<div id="bl"></div>';
-  h+='<div class="card"><h3>Nuevo cliente</h3>'+(EDB===null?formBase():'<p class="muted">Termina primero la edición de arriba.</p>')+(EDB===null?'<div class="row"><button class="btn ok" onclick="guardarBase()">GUARDAR CLIENTE</button></div>':'')+'</div>';
   $('main').innerHTML=h;listaBase();
 }
 function listaBase(){
@@ -259,7 +259,7 @@ function rPedidos(){
   }
   var pc=porCobrar().filter(function(x){return x.d>=S.dcob}).sort(function(a,b){return b.d-a.d});
   if(pc.length)h+='<div class="card alerta"><h3>⚠ Sin liquidar ('+pc.length+')</h3><p class="muted">Llevan '+S.dcob+' días o más desde su anticipo.</p>'+pc.map(function(x){return '<div class="kv"><span>'+esc(x.n)+' <span class="muted">'+x.d+' días</span></span><b class="debe">'+fm(x.saldo)+'</b></div>'}).join('')+'<div class="row"><span class="muted s">Avisar después de</span><input type="number" inputmode="numeric" value="'+S.dcob+'" onchange="S.dcob=parseInt(this.value)||10;save();rPedidos()"><span class="muted s">días</span></div></div>';
-  h+='<div class="card"><h3>Cliente activo</h3><div class="row"><input id="ac" list="dl-base" placeholder="Nombre (escribe y elige de la base)"><input id="aa" type="number" inputmode="decimal" placeholder="Anticipo" value="1000"></div><div class="row"><button class="btn ok" onclick="addCliente()">AGREGAR CLIENTE</button></div></div>';
+  h+='<div class="card"><h3>Cliente activo</h3><div class="row"><input id="ac" list="dl-base" placeholder="Nombre (escribe y elige de la base)"><input id="aa" type="number" inputmode="decimal" placeholder="Anticipo" value="1000"></div><div class="row"><button class="btn ok" onclick="addCliente()">AGREGAR CLIENTE</button></div><div class="row"><button class="btn g" onclick="go('clientes')">＋ Cliente nuevo (con dirección y teléfono)</button></div></div>';
   h+='<div class="card"><h3>Pedido rápido</h3><div class="row"><select id="qc" class="f">'+names.map(function(n,i){return '<option value="'+i+'">'+esc(n)+'</option>'}).join('')+'</select></div><div class="row"><input id="qt" placeholder="Ej: A12 x2, B5"></div><div class="row"><button class="btn ok" onclick="quick()">AGREGAR</button></div><p class="muted">Catálogo del viaje: '+nc+' códigos</p></div>';
   h+='<div class="card"><h3>Agregar producto a cliente</h3><p class="muted">Para lo que no subiste al grupo. El precio lo pones tú en pesos.</p><div class="row"><select id="mc" class="f">'+names.map(function(n,i){return '<option value="'+i+'">'+esc(n)+'</option>'}).join('')+'</select></div><div class="row"><input id="pp" placeholder="Producto"></div><div class="row"><input id="pn" type="number" inputmode="decimal" placeholder="Cant." value="1"><input id="pr" type="number" inputmode="decimal" placeholder="Precio MXN c/u"></div><div class="row"><input id="pq" type="number" inputmode="decimal" placeholder="Costo MXN c/u (opcional)"></div><div class="row"><button class="btn g" onclick="pedirFoto(\'prod\')">📷 Foto (cámara o galería)</button><span id="pcount" class="muted s">'+(TPR?'Foto lista ✔':'')+'</span></div><div class="row"><button class="btn ok" onclick="addPedido()">AGREGAR</button></div></div>';
   h+='<div class="card"><h3>Catálogo del viaje</h3><p class="muted">Llega solo desde la calculadora. Si hace falta, pega aquí el texto del botón CÓD.</p><textarea id="ci" rows="2" style="width:100%" placeholder="A1=350|8"></textarea><div class="row"><button class="btn g" onclick="importCat()">IMPORTAR CATÁLOGO</button></div></div>';
