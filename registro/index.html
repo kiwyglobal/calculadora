@@ -80,7 +80,7 @@ if(!S||!S.viajes){var d0=new Date();var m0=['Ene','Feb','Mar','Abr','May','Jun',
 if(!S.v){
   S.tc=20;
   S.compras.forEach(function(c){if(c.mxn==null){c.mxn=c.monto;c.usd=0;c.tc=20;c.fecha=hoy()}});
-  S.gastos.forEach(function(g){if(g.mxn==null){g.mxn=g.monto;g.usd=0;g.tc=20;g.fecha=hoy();g.cat=g.concepto;g.nota='';}});
+  S.gastos.forEach(function(g){if(g.mxn==null){g.mxn=g.monto;g.usd=0;g.tc=20;g.fecha=hoy();g.cat=g.concepto;g.nota=''}});
   S.v=2;
 }
 S.clientes=S.clientes||[];S.cats=S.cats||{};S.cajas=S.cajas||{};S.cerrados=S.cerrados||{};S.dcob=S.dcob||10;
@@ -133,7 +133,6 @@ function bar(){
   else{l='TOTAL GASTADO EN EL VIAJE';v=c+g+k.env;d='Compras '+fm(c)+' · Gastos '+fm(g)+' · Cajas '+fm(k.env)}
   if(!$('tcin')){$('bar').innerHTML='<div class="g"><div class="gd" id="gl"></div><div class="gt" id="gt"></div><div class="gd" id="gdd"></div></div><label>Tipo de cambio<input id="tcin" type="number" inputmode="decimal" oninput="setTC(this.value)"></label>';$('tcin').value=S.tc}
   $('gl').textContent=l;$('gt').textContent=(u==='n'?v:fm(v));$('gdd').textContent=d;
-}
 }
 function setTC(v){var n=parseFloat(v);if(n>0){S.tc=n;save()}}
 function go(t){tab=t;render()}
