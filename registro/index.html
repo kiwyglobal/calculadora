@@ -380,7 +380,7 @@ function delCliente(i){
   S.clientes=S.clientes.filter(function(x){return !(x.viaje===S.viaje&&x.nombre===n)});
   save();rPedidos();head();toast('Cliente borrado');
 }
-function rPrecios(){$('main').innerHTML='<iframe src="../" style="width:100%;height:calc(100dvh - 120px);border:0;border-radius:8px"></iframe>'}
+function rPrecios(){var nh=$('nav').offsetHeight||56;$('main').innerHTML='<iframe src="../" style="position:fixed;left:0;top:0;width:100%;height:calc(100dvh - '+nh+'px);border:0;background:#000;z-index:5"></iframe>'}
 function porDia(arr){var o={};arr.forEach(function(x){(o[x.fecha||'sin fecha']=o[x.fecha||'sin fecha']||[]).push(x)});return Object.keys(o).sort().reverse().map(function(f){return{f:f,items:o[f]}})}
 
 /* COMPRAS (todas con tarjeta) */
