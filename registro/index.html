@@ -16,7 +16,7 @@ select,input,textarea{background:#141414;border:2px solid #3a3a3a;color:#fff;bor
 select{flex:1}
 main{flex:1;overflow-y:auto;padding:8px}
 nav{display:flex;border-top:2px solid #1e293b}
-nav button{flex:1;padding:12px 2px;background:#0d0d0d;color:#94a3b8;border:none;font-size:12px;font-weight:800}
+nav button{flex:1;padding:16px 2px;background:#0d0d0d;color:#94a3b8;border:none;font-size:17px;font-weight:800}
 nav button.on{color:#4ade80;background:#052e16}
 .card{background:#141414;border:2px solid #2c2c2c;border-radius:12px;padding:10px;margin-bottom:10px}
 .card h3{font-size:16px;margin-bottom:6px}
@@ -89,11 +89,12 @@ var SH=null;
 try{var q0=new URLSearchParams(location.search);if(q0.get('m'))localStorage.setItem('kiwy_mode',q0.get('m'))}catch(e){}
 var MODE=localStorage.getItem('kiwy_mode')||'todo';
 function tabsModo(){
-  var all={pedidos:'Pedidos',clientes:'Clientes',compras:'Compras',gastos:'Gastos',cajas:'Cajas',precios:'Precios',resumen:'Resumen'};
-  var ks=MODE==='esposa'?['pedidos','clientes','precios']:MODE==='israel'?['pedidos','clientes','compras','gastos','cajas','precios','resumen']:['pedidos','clientes','compras','gastos','cajas','precios','resumen'];
+  var all={pedidos:'Pedidos',clientes:'Clientes',compras:'Compras',gastos:'Gastos',cajas:'Cajas',precios:'Precios',resumen:'Resumen',mas:'⚙ Más'};
+  var ex=[];try{ex=JSON.parse(localStorage.getItem('kiwy_extra')||'[]')}catch(e){}
+  var ks=MODE==='esposa'?['pedidos','clientes','precios']:['compras','gastos','precios'].concat(['pedidos','clientes','resumen','cajas'].filter(function(k){return ex.indexOf(k)>=0}),['mas']);
   return ks.map(function(k){return [k,all[k]]});
 }
-var tab=MODE==='israel'?'compras':tabsModo()[0][0];
+var tab=tabsModo()[0][0];
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -142,7 +143,7 @@ function cerrarViaje(){
   if(!confirm('¿Cerrar y archivar el viaje "'+S.viaje+'"? Se queda guardado y empiezas uno nuevo.'))return;
   var old=S.viaje;if(nuevoViaje()){S.cerrados[old]=1;S.md=1;save();render();toast('Viaje '+old+' archivado')}
 }
-function render(){head();({pedidos:rPedidos,clientes:rClientes,compras:rCompras,gastos:rGastos,cajas:rCajas,precios:rPrecios,resumen:rResumen})[tab]()}
+function render(){head();({pedidos:rPedidos,clientes:rClientes,compras:rCompras,gastos:rGastos,cajas:rCajas,precios:rPrecios,resumen:rResumen,mas:rMas})[tab]()}
 function leerMonto(pu,pm,pt){
   var usd=num(pu),mxn=num(pm),tc=num(pt)||S.tc;
   if(!usd&&!mxn)return null;
@@ -272,7 +273,7 @@ function rPedidos(){
     h+='<div class="kv"><span>Saldo a pagar</span><span class="debe">'+(r.pag?'Liquidado':fm(r.saldo))+'</span></div>';
     if(cl&&(cl.envPaq||cl.envGuia||cl.envCosto))h+='<div class="muted" style="margin:4px 0">📦 '+esc(cl.envPaq||'')+(cl.envGuia?' · Guía '+esc(cl.envGuia):'')+(cl.envCosto?' · Envío '+fm(cl.envCosto):'')+(cl.envFecha?' · '+esc(fdia(cl.envFecha)):'')+'</div>';
     l.forEach(function(p){h+='<div class="line'+(p.llego?' llego':'')+'"><button class="chk" onclick="toggleLlego(\''+p.id+'\')" title="Ya llegó">'+(p.llego?'📦':'○')+'</button><img class="th" data-v="'+esc(p.viaje)+'" data-k="'+esc(pk(p))+'" onclick="verUna(\''+esc(p.viaje)+'\',\''+esc(pk(p))+'\')"><span class="t">'+esc(p.cant)+' × '+esc(p.producto)+' <span class="muted">'+fm(p.precio)+(p.llego?' · llegó':'')+'</span></span><span class="m">'+fm(p.cant*p.precio)+'</span><button class="x" onclick="del(\'pedidos\',\''+p.id+'\')">✕</button></div>'});
-    h+='<div class="row" style="flex-wrap:wrap"><button class="btn g sm" onclick="addDeposito('+ci+')">＋ Depósito</button><button class="btn g sm" onclick="OPEN['+ci+']=!OPEN['+ci+'];rPedidos()">Envío</button><button class="btn g sm" onclick="copiarCliente('+ci+')">Texto</button><button class="btn g sm" onclick="imgResumen('+ci+')">Con fotos</button><button class="btn wa sm" onclick="waCliente('+ci+')">WhatsApp</button><button class="btn g sm" onclick="pagarTodo('+ci+')">Liquidó</button></div>';
+    h+='<div class="row" style="flex-wrap:wrap"><button class="btn g sm" onclick="addDeposito('+ci+')">＋ Depósito</button><button class="btn g sm" onclick="OPEN['+ci+']=!OPEN['+ci+'];rPedidos()">Envío</button><button class="btn g sm" onclick="copiarCliente('+ci+')">Texto</button><button class="btn g sm" onclick="imgResumen('+ci+')">Con fotos</button><button class="btn wa sm" onclick="waCliente('+ci+')">WhatsApp</button><button class="btn g sm" onclick="pagarTodo('+ci+')">Liquidó</button><button class="btn g sm" onclick="delCliente('+ci+')">🗑 Borrar</button></div>';
     if(o){
       h+='<div class="sub">Envío al cliente</div><div class="row"><input id="e_paq" list="dl-paq" placeholder="Paquetería" value="'+esc(cl?cl.envPaq||'':'')+'"><input id="e_guia" placeholder="Número de guía" value="'+esc(cl?cl.envGuia||'':'')+'"></div><div class="row"><input id="e_costo" type="number" inputmode="decimal" placeholder="Costo del envío" value="'+esc(cl?cl.envCosto||'':'')+'"><input id="e_fecha" type="date" value="'+esc(cl&&cl.envFecha?cl.envFecha:hoy())+'"></div><div class="row"><button class="btn g sm" onclick="pedirFoto(\'guia\',\''+(cl?cl.id:'')+'\')">📷 Foto de la guía'+(cl&&cl.envFoto?' ✔':'')+'</button>'+(cl&&cl.envFoto?'<button class="btn g sm" onclick="verUna(\''+esc(cl.viaje)+'\',\'g_'+cl.id+'\')">Ver</button>':'')+'<button class="btn ok sm" onclick="guardarEnvio('+ci+')">Guardar envío</button><button class="btn g sm" onclick="copy(dirTxt(baseDe(NAMES['+ci+'])),\'Dirección copiada\')">Copiar dirección</button></div>';
     }
@@ -365,6 +366,20 @@ function imgResumen(i){
   });
 }
 function del(a,id){if(!confirm('¿Borrar este registro?'))return;S[a]=S[a].filter(function(x){return x.id!==id});save();render()}
+function extras(){try{return JSON.parse(localStorage.getItem('kiwy_extra')||'[]')}catch(e){return[]}}
+function togExtra(k){var ex=extras(),i=ex.indexOf(k);if(i>=0)ex.splice(i,1);else ex.push(k);localStorage.setItem('kiwy_extra',JSON.stringify(ex));head();rMas()}
+function rMas(){
+  var ex=extras(),L=[['pedidos','Pedidos','Clientes activos y sus pedidos'],['clientes','Clientes','Base de clientes y cliente nuevo'],['resumen','Resumen','Totales, ganancia, exportar, cerrar viaje'],['cajas','Cajas','Para el final del viaje y cuando llegan a México']],h='<div class="card"><h3>Pestañas ocultas</h3><p class="muted">Actívalas cuando las quieras ver abajo en la barra. Puedes abrirlas aquí sin activarlas.</p></div>';
+  L.forEach(function(x){var on=ex.indexOf(x[0])>=0;h+='<div class="card"><h3>'+x[1]+'</h3><p class="muted">'+x[2]+'</p><div class="row"><button class="btn ok" onclick="go(\''+x[0]+'\')">ABRIR</button><button class="btn g" onclick="togExtra(\''+x[0]+'\')">'+(on?'✓ En la barra (quitar)':'Poner en la barra')+'</button></div></div>'});
+  $('main').innerHTML=h;
+}
+function delCliente(i){
+  var n=NAMES[i];if(!confirm('¿Borrar a '+n+' y todos sus pedidos y depósitos de este viaje?'))return;
+  S.pedidos=S.pedidos.filter(function(x){return !(x.viaje===S.viaje&&x.cliente===n)});
+  S.pagos=S.pagos.filter(function(x){return !(x.viaje===S.viaje&&x.cliente===n)});
+  S.clientes=S.clientes.filter(function(x){return !(x.viaje===S.viaje&&x.nombre===n)});
+  save();rPedidos();head();toast('Cliente borrado');
+}
 function rPrecios(){$('main').innerHTML='<iframe src="../" style="width:100%;height:calc(100dvh - 120px);border:0;border-radius:8px"></iframe>'}
 function porDia(arr){var o={};arr.forEach(function(x){(o[x.fecha||'sin fecha']=o[x.fecha||'sin fecha']||[]).push(x)});return Object.keys(o).sort().reverse().map(function(f){return{f:f,items:o[f]}})}
 
